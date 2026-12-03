@@ -172,7 +172,7 @@ define( 'WP_REDIS_SERVERS', [
 <details>
 <summary>Sharding</summary>
 
-This is a PhpRedis specific feature using [`RedisArray`](https://github.com/phpredis/phpredis/blob/develop/array.md).
+This is a PhpRedis specific feature using [`RedisArray`](https://github.com/phpredis/phpredis/blob/develop/arrays.md).
 
 ```php
 define( 'WP_REDIS_CLIENT', 'phpredis' );
