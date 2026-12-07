@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Only allow alphanumeric characters in the Cloudways key prefix
+- Fixed group and selective flushes when the key prefix or group name contains quotes or glob characters
+- Fixed selective flushes deleting unflushable groups whose names contain `-`, such as `wc-session`
+
 ## 3.0.2
 
 - Show Admin Bar node on mobile (disable using `WP_REDIS_DISABLE_MOBILE_ADMINBAR`)
