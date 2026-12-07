@@ -245,7 +245,7 @@ function wp_cache_init() {
 
     // Set unique prefix for sites hosted on Cloudways.
     if ( ! defined( 'WP_REDIS_PREFIX' ) && isset( $_SERVER['cw_allowed_ip'] ) ) {
-        define( 'WP_REDIS_PREFIX', getenv( 'HTTP_X_APP_USER' ) );
+        define( 'WP_REDIS_PREFIX', preg_replace( '/[^a-z0-9]/i', '', (string) getenv( 'HTTP_X_APP_USER' ) ) );
     }
 
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
@@ -1893,12 +1893,16 @@ class WP_Object_Cache {
             return $this->flush();
         }
 
-        $san_group = $this->sanitize_key_part( $group );
+        $san_group = $this->sanitize_key_part( empty( $group ) ? 'default' : $group );
 
         if ( is_multisite() && ! $this->is_global_group( $san_group ) ) {
-            $salt = str_replace( "{$this->blog_prefix}:{$san_group}", "*:{$san_group}", $this->fast_build_key( '*', $san_group ) );
+            $prefix = defined( 'WP_REDIS_PREFIX' ) ? trim( WP_REDIS_PREFIX ) : '';
+            $salt = "{$prefix}*:{$san_group}:*";
+            $pattern = $this->glob_quote( $prefix ) . '*:' . $this->glob_quote( $san_group ) . ':';
         } else {
-            $salt = $this->fast_build_key( '*', $san_group );
+            $prefix = $this->fast_build_key( '', $san_group );
+            $salt = $prefix . '*';
+            $pattern = $this->glob_quote( $prefix );
         }
 
         foreach ( $this->cache as $key => $value ) {
@@ -1916,7 +1920,7 @@ class WP_Object_Cache {
         }
 
         $start_time = microtime( true );
-        $script = $this->lua_flush_closure( $salt, false );
+        $script = $this->lua_flush_closure( $pattern, false );
         $results = $this->execute_lua_script( $script );
 
         if ( empty( $results ) ) {
@@ -1961,65 +1965,44 @@ class WP_Object_Cache {
     }
 
     /**
-     * Quotes a string for usage in the `glob` function
+     * Escapes a literal part of a Redis glob pattern.
      *
      * @param string $value The string to quote.
      * @return string
      */
     protected function glob_quote( $value ) {
-        $characters = [ '*', '+', '?', '!', '{', '}', '[', ']', '(', ')', '|', '@' ];
-
-        return str_replace(
-            $characters,
-            array_map(
-                function ( $character ) {
-                    return "[{$character}]";
-                },
-                $characters
-            ),
-            $value
-        );
+        return addcslashes( $value, '\\*?[]' );
     }
 
     /**
      * Returns a closure ready to be called to flush selectively ignoring unflushable groups.
      *
-     * @param   string $salt   The salt to be used to differentiate.
-     * @param   bool   $escape ...
+     * @param   string $salt   The prefix to match.
+     * @param   bool   $escape Whether the prefix needs to be escaped for Redis MATCH.
      * @return  callable       Generated callable executing the lua script.
      */
     protected function lua_flush_closure( $salt, $escape = true ) {
-        $salt = $escape ? $this->glob_quote( $salt ) : $salt;
+        $pattern = $escape ? $this->glob_quote( $salt ) : $salt;
 
-        $redis_version = $this->redis_version();
-
-        return function () use ( $salt, $redis_version ) {
-            // phpcs:disable Squiz.PHP.Heredoc.NotAllowed
-            $script = <<<LUA
-                local cur = 0
-                local i = 0
-                local tmp
-                repeat
-                    tmp = redis.call('SCAN', cur, 'MATCH', '{$salt}*')
-                    cur = tonumber(tmp[1])
-                    if tmp[2] then
-                        for _, v in pairs(tmp[2]) do
-                            redis.call('del', v)
-                            i = i + 1
-                        end
+        // phpcs:ignore Squiz.PHP.Heredoc.NotAllowed
+        $script = <<<'LUA'
+            local cur = 0
+            local i = 0
+            local tmp
+            repeat
+                tmp = redis.call('SCAN', cur, 'MATCH', ARGV[1])
+                cur = tonumber(tmp[1])
+                if tmp[2] then
+                    for _, v in pairs(tmp[2]) do
+                        redis.call('del', v)
+                        i = i + 1
                     end
-                until 0 == cur
-                return i
+                end
+            until 0 == cur
+            return i
 LUA;
 
-            if ( isset( $redis_version ) && version_compare( $redis_version, '5', '<' ) && version_compare( $redis_version, '3.2', '>=' ) ) {
-                $script = 'redis.replicate_commands()' . "\n" . $script;
-            }
-
-            $args = $this->is_predis() ? [ $script, 0 ] : [ $script ];
-
-            return call_user_func_array( [ $this->redis, 'eval' ], $args );
-        };
+        return $this->flush_script_closure( $script, [ $pattern . '*' ] );
     }
 
     /**
@@ -2029,52 +2012,66 @@ LUA;
      * @return  callable      Generated callable executing the lua script.
      */
     protected function lua_flush_extended_closure( $salt ) {
-        $salt = $this->glob_quote( $salt );
+        $args = [ $this->glob_quote( $salt ) . '*', strlen( $salt ) + 1 ];
+        foreach ( $this->unflushable_groups as $group ) {
+            $args[] = ":{$group}:";
+        }
 
-        $redis_version = $this->redis_version();
-
-        return function () use ( $salt, $redis_version ) {
-            $salt_length = strlen( $salt );
-
-            $unflushable = array_map(
-                function ( $group ) {
-                    return ":{$group}:";
-                },
-                $this->unflushable_groups
-            );
-
-            $script = <<<LUA
-                local cur = 0
-                local i = 0
-                local d, tmp
-                repeat
-                    tmp = redis.call('SCAN', cur, 'MATCH', '{$salt}*')
-                    cur = tonumber(tmp[1])
-                    if tmp[2] then
-                        for _, v in pairs(tmp[2]) do
-                            d = true
-                            for _, s in pairs(KEYS) do
-                                d = d and not v:find(s, {$salt_length})
-                                if not d then break end
-                            end
-                            if d then
-                                redis.call('del', v)
-                                i = i + 1
+        // phpcs:ignore Squiz.PHP.Heredoc.NotAllowed
+        $script = <<<'LUA'
+            local cur = 0
+            local i = 0
+            local group_start = tonumber(ARGV[2])
+            local tmp
+            repeat
+                tmp = redis.call('SCAN', cur, 'MATCH', ARGV[1])
+                cur = tonumber(tmp[1])
+                if tmp[2] then
+                    for _, v in pairs(tmp[2]) do
+                        local protected = false
+                        for j = 3, #ARGV do
+                            if v:find(ARGV[j], group_start, true) then
+                                protected = true
+                                break
                             end
                         end
+                        if not protected then
+                            redis.call('del', v)
+                            i = i + 1
+                        end
                     end
-                until 0 == cur
-                return i
+                end
+            until 0 == cur
+            return i
 LUA;
-            if ( isset( $redis_version ) && version_compare( $redis_version, '5', '<' ) && version_compare( $redis_version, '3.2', '>=' ) ) {
-                $script = 'redis.replicate_commands()' . "\n" . $script;
+
+        return $this->flush_script_closure( $script, $args );
+    }
+
+    /**
+     * Returns a closure that runs a flush script on the selected Redis connection.
+     *
+     * @param  string $script Lua script.
+     * @param  array  $args   Values passed to Lua in ARGV.
+     * @return callable
+     */
+    protected function flush_script_closure( $script, $args ) {
+        $redis_version = $this->redis_version();
+
+        if ( isset( $redis_version ) && version_compare( $redis_version, '5', '<' ) && version_compare( $redis_version, '3.2', '>=' ) ) {
+            $script = 'redis.replicate_commands()' . "\n" . $script;
+        }
+
+        return function () use ( $script, $args ) {
+            if ( $this->is_predis() ) {
+                return $this->redis->eval( $script, 0, ...$args );
             }
 
-            $args = $this->is_predis()
-                ? array_merge( [ $script, count( $unflushable ) ], $unflushable )
-                : [ $script, $unflushable, count( $unflushable ) ];
+            if ( $this->redis instanceof Credis_Client ) {
+                return $this->redis->eval( $script, [], $args );
+            }
 
-            return call_user_func_array( [ $this->redis, 'eval' ], $args );
+            return $this->redis->eval( $script, $args, 0 );
         };
     }
 
