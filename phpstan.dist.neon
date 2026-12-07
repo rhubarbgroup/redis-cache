@@ -37,6 +37,12 @@ parameters:
             count: 1
             path: includes/diagnostics.php
 
+        # Deprecated parameter kept for backwards compatibility
+        -
+            message: "#^Constructor of class Redis_Pro_WP_Object_Cache has an unused parameter \\$fail_gracefully\\.$#"
+            count: 1
+            path: tests/PHPStan/object-cache.php
+
         # Included template calling protected method
         -
             message: "#^Call to protected method after_non_tabular_output\\(\\) of class QM_Output_Html\\.$#"
