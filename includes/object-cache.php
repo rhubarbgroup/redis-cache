@@ -532,10 +532,32 @@ class WP_Object_Cache {
 
         $this->cache_group_types();
 
-        $this->use_igbinary = defined( 'WP_REDIS_IGBINARY' ) && WP_REDIS_IGBINARY && extension_loaded( 'igbinary' );
+        // Assign global and blog prefixes for use with keys.
+        if ( function_exists( 'is_multisite' ) ) {
+            $this->global_prefix = is_multisite() ? '' : $table_prefix;
+            $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
+        }
+
+        $this->use_igbinary = defined( 'WP_REDIS_IGBINARY' ) && WP_REDIS_IGBINARY;
 
         $client = $this->determine_client();
         $parameters = $this->build_parameters();
+
+        if ( $this->use_igbinary && ! extension_loaded( 'igbinary' ) ) {
+            // Don't connect to Redis using a different serializer, other processes may read and write the same keys using igbinary.
+            $message = '`WP_REDIS_IGBINARY` is enabled, but the igbinary extension is not loaded. Redis is disabled for this request.';
+
+            error_log( $message ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+
+            if ( function_exists( 'do_action' ) ) {
+                /** This action is documented in includes/object-cache.php */
+                do_action( 'redis_object_cache_error', new Exception( $message ), $message );
+            }
+
+            $this->errors[] = $message;
+
+            return;
+        }
 
         try {
             switch ( $client ) {
@@ -569,12 +591,6 @@ class WP_Object_Cache {
             $this->redis_connected = true;
         } catch ( Exception $exception ) {
             $this->handle_exception( $exception );
-        }
-
-        // Assign global and blog prefixes for use with keys.
-        if ( function_exists( 'is_multisite' ) ) {
-            $this->global_prefix = is_multisite() ? '' : $table_prefix;
-            $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
         }
     }
 
