@@ -80,11 +80,11 @@ The Redis Object Cache plugin comes with vast set of configuration options. If y
 <details>
 <summary><em>Deprecated</em> configuration options</summary>
 
-Options that **will be removed** in a future release and trigger a `_doing_it_wrong()` notice when defined:
+Options that **no longer have any effect**, will be removed in a future release and trigger a `_doing_it_wrong()` notice when defined:
 
 | Configuration constant | Default | Description |
 | ---------------------- | ------- | ----------- |
-| `WP_REDIS_GRACEFUL`    | `false` | Hides Redis errors instead of throwing exceptions and causes cache corruption, remove it from your `wp-config.php` |
+| `WP_REDIS_GRACEFUL`    | `false` | Used to hide Redis errors, which caused cache corruption; Redis errors now always show the error screen |
 
 </details>
 

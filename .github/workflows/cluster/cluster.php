@@ -11,6 +11,7 @@ define( 'WP_REDIS_PLUGIN_PATH', __DIR__ . '/../../' );
 define( 'WP_REDIS_CLIENT', $argv[1] );
 
 define( 'WP_REDIS_PASSWORD', 'secret' );
+define( 'WP_REDIS_GRACEFUL', false );
 
 define(
     'WP_REDIS_CLUSTER',

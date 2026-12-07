@@ -249,23 +249,15 @@ function wp_cache_init() {
     }
 
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
-        if ( defined( 'WP_REDIS_GRACEFUL' ) ) {
-            add_action(
-                'plugins_loaded',
-                function () {
-                    _doing_it_wrong(
-                        'WP_REDIS_GRACEFUL',
-                        'The WP_REDIS_GRACEFUL constant is deprecated and will be removed in a future release, because it hides Redis errors and causes cache corruption. Remove it from your wp-config.php file.',
-                        '3.1.0'
-                    );
-                }
+        if ( defined( 'WP_REDIS_GRACEFUL' ) && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+            trigger_error(
+                'Function WP_REDIS_GRACEFUL was called <strong>incorrectly</strong>. The WP_REDIS_GRACEFUL constant is deprecated and no longer has any effect. Remove it from your wp-config.php file. (This message was added in version 3.1.0.)',
+                E_USER_NOTICE
             );
         }
 
-        $fail_gracefully = defined( 'WP_REDIS_GRACEFUL' ) && WP_REDIS_GRACEFUL;
-
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-        $wp_object_cache = new WP_Object_Cache( $fail_gracefully );
+        $wp_object_cache = new WP_Object_Cache();
     }
 }
 
@@ -388,13 +380,6 @@ class WP_Object_Cache {
      * @var bool
      */
     private $redis_connected = false;
-
-    /**
-     * Check to fail gracefully or throw an exception.
-     *
-     * @var bool
-     */
-    private $fail_gracefully = true;
 
     /**
      * Whether to use igbinary serialization.
@@ -522,13 +507,11 @@ class WP_Object_Cache {
     /**
      * Instantiate the Redis class.
      *
-     * @param bool $fail_gracefully Handles and logs errors if true throws exceptions otherwise.
+     * @param bool $fail_gracefully Deprecated. Unused.
      * @throws \Exception If `WP_REDIS_IGBINARY` is enabled, but the igbinary extension is not loaded.
      */
     public function __construct( $fail_gracefully = false ) {
         global $blog_id, $table_prefix;
-
-        $this->fail_gracefully = $fail_gracefully;
 
         if ( defined( 'WP_REDIS_GLOBAL_GROUPS' ) && is_array( WP_REDIS_GLOBAL_GROUPS ) ) {
             $this->global_groups = array_map( [ $this, 'sanitize_key_part' ], WP_REDIS_GLOBAL_GROUPS );
@@ -3134,10 +3117,9 @@ LUA;
     }
 
     /**
-     * Handle the redis failure gracefully or throw an exception.
+     * Log the Redis failure and show the Redis error screen.
      *
      * @param \Exception $exception  Exception thrown.
-     * @throws \Exception If `fail_gracefully` flag is set to a falsy value.
      * @return void
      */
     protected function handle_exception( $exception ) {
@@ -3159,9 +3141,7 @@ LUA;
             do_action( 'redis_object_cache_error', $exception, $exception->getMessage() );
         }
 
-        if ( ! $this->fail_gracefully ) {
-            $this->show_error_and_die( $exception );
-        }
+        $this->show_error_and_die( $exception );
 
         $this->errors[] = $exception->getMessage();
     }
