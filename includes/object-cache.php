@@ -510,6 +510,7 @@ class WP_Object_Cache {
      * Instantiate the Redis class.
      *
      * @param bool $fail_gracefully Handles and logs errors if true throws exceptions otherwise.
+     * @throws \Exception If `WP_REDIS_IGBINARY` is enabled, but the igbinary extension is not loaded.
      */
     public function __construct( $fail_gracefully = false ) {
         global $blog_id, $table_prefix;
@@ -532,31 +533,16 @@ class WP_Object_Cache {
 
         $this->cache_group_types();
 
-        if ( function_exists( 'is_multisite' ) ) {
-            $this->global_prefix = is_multisite() ? '' : $table_prefix;
-            $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
-        }
-
         $this->use_igbinary = defined( 'WP_REDIS_IGBINARY' ) && WP_REDIS_IGBINARY;
 
         $client = $this->determine_client();
         $parameters = $this->build_parameters();
 
-        if ( $this->use_igbinary && ! extension_loaded( 'igbinary' ) ) {
-            $message = '`WP_REDIS_IGBINARY` is enabled, but the igbinary extension is not loaded. Redis is disabled for this request.';
-
-            error_log( $message ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-
-            if ( function_exists( 'do_action' ) ) {
-                do_action( 'redis_object_cache_error', new Exception( $message ), $message );
+        try {
+            if ( $this->use_igbinary && ! extension_loaded( 'igbinary' ) ) {
+                throw new Exception( '`WP_REDIS_IGBINARY` is enabled, but the igbinary extension is not loaded.' );
             }
 
-            $this->errors[] = $message;
-
-            return;
-        }
-
-        try {
             switch ( $client ) {
                 case 'phpredis':
                     $this->connect_using_phpredis( $parameters );
@@ -588,6 +574,12 @@ class WP_Object_Cache {
             $this->redis_connected = true;
         } catch ( Exception $exception ) {
             $this->handle_exception( $exception );
+        }
+
+        // Assign global and blog prefixes for use with keys.
+        if ( function_exists( 'is_multisite' ) ) {
+            $this->global_prefix = is_multisite() ? '' : $table_prefix;
+            $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
         }
     }
 
