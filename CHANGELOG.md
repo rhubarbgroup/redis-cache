@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed PhpRedis ignoring `WP_REDIS_DATABASE` when using `WP_REDIS_SHARDS`
+
 ## 3.0.2
 
 - Show Admin Bar node on mobile (disable using `WP_REDIS_DISABLE_MOBILE_ADMINBAR`)
