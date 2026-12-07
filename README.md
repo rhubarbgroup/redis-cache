@@ -70,8 +70,8 @@ The Redis Object Cache plugin comes with vast set of configuration options. If y
 | `WP_REDIS_DISABLE_COMMENT`           | `false`     | Disables HTML source comment |
 | `WP_REDIS_LOAD_APEXCHARTS`           | `true`      | Whether to load the ApexCharts script |
 | `WP_REDIS_MANAGER_CAPABILITY`        |             | The capability a user must have to manage the plugin |
-| `WP_REDIS_SELECTIVE_FLUSH`           | `false`     | Flushes only keys matching `WP_REDIS_PREFIX` instead of the entire database |
-| `WP_REDIS_UNFLUSHABLE_GROUPS`        | `[]`        | Groups that selective and group flushes skip |
+| `WP_REDIS_SELECTIVE_FLUSH`           | `false`     | **(SLOW)** Flushes only keys matching `WP_REDIS_PREFIX` instead of the entire database |
+| `WP_REDIS_UNFLUSHABLE_GROUPS`        | `[]`        | **(SLOW)** Groups that selective and group flushes skip |
 
 `WP_REDIS_SELECTIVE_FLUSH` and `WP_REDIS_UNFLUSHABLE_GROUPS` rely on a Lua script that scans the entire database in a single blocking call, which can cause timeouts on large installations. Consider using [Object Cache Pro](https://objectcache.pro/?ref=oss&amp;utm_source=wp-plugin&amp;utm_medium=readme) instead.
 
