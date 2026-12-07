@@ -19,7 +19,6 @@
     <testsuites>
         <testsuite name="Feature">
             <directory suffix="Test.php">./tests/Feature</directory>
-            <file>./tests/Feature/flush.phpt</file>
         </testsuite>
     </testsuites>
 
