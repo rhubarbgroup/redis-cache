@@ -70,19 +70,21 @@ The Redis Object Cache plugin comes with vast set of configuration options. If y
 | `WP_REDIS_DISABLE_COMMENT`           | `false`     | Disables HTML source comment |
 | `WP_REDIS_LOAD_APEXCHARTS`           | `true`      | Whether to load the ApexCharts script |
 | `WP_REDIS_MANAGER_CAPABILITY`        |             | The capability a user must have to manage the plugin |
+| `WP_REDIS_SELECTIVE_FLUSH`           | `false`     | Flushes only keys matching `WP_REDIS_PREFIX` instead of the entire database |
+| `WP_REDIS_UNFLUSHABLE_GROUPS`        | `[]`        | Groups that selective and group flushes skip |
+
+`WP_REDIS_SELECTIVE_FLUSH` and `WP_REDIS_UNFLUSHABLE_GROUPS` rely on a Lua script that scans the entire database in a single blocking call, which can cause timeouts on large installations. Consider using [Object Cache Pro](https://objectcache.pro/?ref=oss&amp;utm_source=wp-plugin&amp;utm_medium=readme) instead.
 
 </details>
 
 <details>
-<summary><em>Unsupported</em> configuration options</summary>
+<summary><em>Deprecated</em> configuration options</summary>
 
-Options that exist, but **should not**, **may break without notice** in future releases and **won't receive any support** whatsoever from our team:
+Options that **will be removed** in a future release and trigger a `_doing_it_wrong()` notice when defined:
 
-| Configuration constant        | Default     | Description                                                           |
-| ----------------------------- | ----------- | --------------------------------------------------------------------- |
-| `WP_REDIS_GRACEFUL`           | `false`     | Prevents exceptions from being thrown, but will cause data corruption |
-| `WP_REDIS_SELECTIVE_FLUSH`    | `false`     | Uses terribly slow Lua script for flushing                            |
-| `WP_REDIS_UNFLUSHABLE_GROUPS` | `[]`        | Uses terribly slow Lua script to prevent groups from being flushed    |
+| Configuration constant | Default | Description |
+| ---------------------- | ------- | ----------- |
+| `WP_REDIS_GRACEFUL`    | `false` | Hides Redis errors instead of throwing exceptions and causes cache corruption, remove it from your `wp-config.php` |
 
 </details>
 

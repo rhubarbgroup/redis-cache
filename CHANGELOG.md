@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support `WP_REDIS_SELECTIVE_FLUSH` and `WP_REDIS_UNFLUSHABLE_GROUPS`
+- Deprecated `WP_REDIS_GRACEFUL`, defining it triggers a `_doing_it_wrong()` notice
 - Only allow alphanumeric characters in the Cloudways key prefix
 - Fail with a Redis error when `WP_REDIS_IGBINARY` is enabled but igbinary isn't loaded, instead of silently mixing serializers
 - Fixed PhpRedis ignoring `WP_REDIS_DATABASE` when using `WP_REDIS_SHARDS`

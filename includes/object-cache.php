@@ -249,6 +249,19 @@ function wp_cache_init() {
     }
 
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
+        if ( defined( 'WP_REDIS_GRACEFUL' ) ) {
+            add_action(
+                'plugins_loaded',
+                function () {
+                    _doing_it_wrong(
+                        'WP_REDIS_GRACEFUL',
+                        'The WP_REDIS_GRACEFUL constant is deprecated and will be removed in a future release, because it hides Redis errors and causes cache corruption. Remove it from your wp-config.php file.',
+                        '3.1.0'
+                    );
+                }
+            );
+        }
+
         $fail_gracefully = defined( 'WP_REDIS_GRACEFUL' ) && WP_REDIS_GRACEFUL;
 
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
