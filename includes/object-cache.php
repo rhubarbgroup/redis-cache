@@ -363,13 +363,6 @@ class WP_Object_Cache {
     private $redis;
 
     /**
-     * Primary connection settings for a named PhpRedis cluster.
-     *
-     * @var array
-     */
-    private $named_cluster = [];
-
-    /**
      * The Redis server version.
      *
      * @var null|string
@@ -782,13 +775,6 @@ class WP_Object_Cache {
         } elseif ( defined( 'WP_REDIS_CLUSTER' ) ) {
             if ( is_string( WP_REDIS_CLUSTER ) ) {
                 $this->redis = new RedisCluster( WP_REDIS_CLUSTER );
-                // Capture the same PHP INI settings that the named cluster just used.
-                parse_str( (string) ini_get( 'redis.clusters.auth' ), $auth );
-                parse_str( (string) ini_get( 'redis.clusters.seeds' ), $clusters );
-                $this->named_cluster = [
-                    'auth' => $auth[ WP_REDIS_CLUSTER ] ?? null,
-                    'seeds' => $clusters[ WP_REDIS_CLUSTER ],
-                ];
             } else {
                 $args = [
                     'cluster' => $this->build_cluster_connection_array(),
@@ -1798,16 +1784,13 @@ class WP_Object_Cache {
                 stream_set_timeout( $master->getConnection()->getResource(), $timeout );
             }
         } else {
-            if ( $this->named_cluster ) {
-                $credentials = $this->named_cluster['auth'];
-                $seeds = $this->named_cluster['seeds'];
-                $context = [];
-            } else {
-                $credentials = $this->build_credentials( $this->build_parameters() );
-                $seeds = $this->build_cluster_connection_array();
-                $context = defined( 'WP_REDIS_SSL_CONTEXT' ) ? WP_REDIS_SSL_CONTEXT : [];
+            if ( ! is_array( WP_REDIS_CLUSTER ) ) {
+                return false;
             }
 
+            $credentials = $this->build_credentials( $this->build_parameters() );
+            $seeds = $this->build_cluster_connection_array();
+            $context = defined( 'WP_REDIS_SSL_CONTEXT' ) ? WP_REDIS_SSL_CONTEXT : [];
             $tls = $context || preg_grep( '#^(?:tls|ssl|rediss)://#i', $seeds );
 
             try {
