@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Only allow alphanumeric characters in the Cloudways key prefix
+- Fail with a Redis error when `WP_REDIS_IGBINARY` is enabled but igbinary isn't loaded, instead of silently mixing serializers
 - Fixed PhpRedis ignoring `WP_REDIS_DATABASE` when using `WP_REDIS_SHARDS`
 - Fixed group and selective flushes when the key prefix or group name contains quotes or glob characters
 - Fixed selective flushes deleting unflushable groups whose names contain `-`, such as `wc-session`

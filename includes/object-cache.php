@@ -510,6 +510,7 @@ class WP_Object_Cache {
      * Instantiate the Redis class.
      *
      * @param bool $fail_gracefully Handles and logs errors if true throws exceptions otherwise.
+     * @throws \Exception If `WP_REDIS_IGBINARY` is enabled, but the igbinary extension is not loaded.
      */
     public function __construct( $fail_gracefully = false ) {
         global $blog_id, $table_prefix;
@@ -532,12 +533,16 @@ class WP_Object_Cache {
 
         $this->cache_group_types();
 
-        $this->use_igbinary = defined( 'WP_REDIS_IGBINARY' ) && WP_REDIS_IGBINARY && extension_loaded( 'igbinary' );
+        $this->use_igbinary = defined( 'WP_REDIS_IGBINARY' ) && WP_REDIS_IGBINARY;
 
         $client = $this->determine_client();
         $parameters = $this->build_parameters();
 
         try {
+            if ( $this->use_igbinary && ! extension_loaded( 'igbinary' ) ) {
+                throw new Exception( '`WP_REDIS_IGBINARY` is enabled, but the igbinary extension is not loaded.' );
+            }
+
             switch ( $client ) {
                 case 'phpredis':
                     $this->connect_using_phpredis( $parameters );
