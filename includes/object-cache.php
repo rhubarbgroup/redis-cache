@@ -3160,6 +3160,9 @@ LUA;
      * @return void
      */
     protected function show_error_and_die( Exception $exception ) {
+        require_once ABSPATH . WPINC . '/functions.php';
+
+        wp_set_lang_dir();
         wp_load_translations_early();
 
         $domain = 'redis-cache';

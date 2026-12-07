@@ -8,6 +8,7 @@
 - Fixed group and selective flushes when the key prefix or group name contains quotes or glob characters
 - Fixed selective flushes deleting unflushable groups whose names contain `-`, such as `wc-session`
 - Fixed PhpRedis Cluster group flushes ignoring configured credentials and TLS settings
+- Fixed a fatal error instead of the Redis error screen when `advanced-cache.php` loads the drop-in early
 
 ## 3.0.2
 
