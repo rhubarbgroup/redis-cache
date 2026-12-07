@@ -6,6 +6,7 @@
 - Fixed PhpRedis ignoring `WP_REDIS_DATABASE` when using `WP_REDIS_SHARDS`
 - Fixed group and selective flushes when the key prefix or group name contains quotes or glob characters
 - Fixed selective flushes deleting unflushable groups whose names contain `-`, such as `wc-session`
+- Fixed PhpRedis Cluster group flushes ignoring configured credentials and TLS settings
 
 ## 3.0.2
 
