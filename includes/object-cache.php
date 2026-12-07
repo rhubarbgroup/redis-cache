@@ -363,6 +363,13 @@ class WP_Object_Cache {
     private $redis;
 
     /**
+     * Primary connection settings for a named PhpRedis cluster.
+     *
+     * @var array
+     */
+    private $named_cluster = [];
+
+    /**
      * The Redis server version.
      *
      * @var null|string
@@ -775,6 +782,13 @@ class WP_Object_Cache {
         } elseif ( defined( 'WP_REDIS_CLUSTER' ) ) {
             if ( is_string( WP_REDIS_CLUSTER ) ) {
                 $this->redis = new RedisCluster( WP_REDIS_CLUSTER );
+                // Capture the same PHP INI settings that the named cluster just used.
+                parse_str( (string) ini_get( 'redis.clusters.auth' ), $auth );
+                parse_str( (string) ini_get( 'redis.clusters.seeds' ), $clusters );
+                $this->named_cluster = [
+                    'auth' => $auth[ WP_REDIS_CLUSTER ] ?? null,
+                    'seeds' => $clusters[ WP_REDIS_CLUSTER ],
+                ];
             } else {
                 $args = [
                     'cluster' => $this->build_cluster_connection_array(),
@@ -1765,6 +1779,7 @@ class WP_Object_Cache {
      * Executes Lua flush script on Redis cluster.
      *
      * @param  callable $script Callable executing the Lua script.
+     * @throws \Exception If connecting or authenticating with a cluster primary fails.
      * @return array|false  Returns array on success, false on failure
      */
     protected function execute_lua_script_on_cluster( $script ) {
@@ -1783,18 +1798,43 @@ class WP_Object_Cache {
                 stream_set_timeout( $master->getConnection()->getResource(), $timeout );
             }
         } else {
-            try {
-                foreach ( $this->redis->_masters() as $master ) {
-                    $this->redis = new Redis();
-                    $this->redis->connect( $master[0], $master[1], 0, null, 0, $flushTimeout );
+            if ( $this->named_cluster ) {
+                $credentials = $this->named_cluster['auth'];
+                $seeds = $this->named_cluster['seeds'];
+                $context = [];
+            } else {
+                $credentials = $this->build_credentials( $this->build_parameters() );
+                $seeds = $this->build_cluster_connection_array();
+                $context = defined( 'WP_REDIS_SSL_CONTEXT' ) ? WP_REDIS_SSL_CONTEXT : [];
+            }
 
+            $tls = $context || preg_grep( '#^(?:tls|ssl|rediss)://#i', $seeds );
+
+            try {
+                if ( $context && version_compare( phpversion( 'redis' ), '5.3.0', '<' ) ) {
+                    throw new Exception( 'PhpRedis v5.3.0 or newer is required for a custom TLS context on cluster primaries.' );
+                }
+
+                foreach ( $this->redis->_masters() as $master ) {
+                    $host = $tls ? 'tls://' . preg_replace( '#^\w+://#', '', $master[0] ) : $master[0];
+                    $args = [ $host, $master[1], 0, null, 0, $flushTimeout ];
+                    if ( $context ) {
+                        $args[] = [ 'stream' => $context ];
+                    }
+
+                    $node = new Redis();
+                    if ( ! $node->connect( ...$args ) || ( $credentials !== null && ! $node->auth( $credentials ) ) ) {
+                        throw new Exception( 'Could not connect to the Redis Cluster primary with the configured credentials.' );
+                    }
+
+                    $this->redis = $node;
                     $results[] = $this->parse_redis_response( $script() );
                 }
             } catch ( Exception $exception ) {
                 $this->handle_exception( $exception );
-                $this->redis = $redis;
-
                 return false;
+            } finally {
+                $this->redis = $redis;
             }
         }
 
