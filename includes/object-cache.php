@@ -757,6 +757,20 @@ class WP_Object_Cache {
 
             $this->redis = new RedisArray( array_values( WP_REDIS_SHARDS ), $options );
 
+            $database = $parameters['database'];
+            if ( $database ) {
+                if ( ! ctype_digit( (string) $database ) ) {
+                    throw new Exception( 'The Redis shard database must be a non-negative integer.' );
+                }
+
+                foreach ( $this->redis->_hosts() as $host ) {
+                    if ( ! $this->redis->_instance( $host )->select( (int) $database ) ) {
+                        throw new Exception( 'Could not select the configured database on a Redis shard.' );
+                    }
+                }
+            }
+
+            $this->diagnostics['database'] = (int) $database;
             $this->diagnostics[ 'shards' ] = WP_REDIS_SHARDS;
         } elseif ( defined( 'WP_REDIS_CLUSTER' ) ) {
             if ( is_string( WP_REDIS_CLUSTER ) ) {
