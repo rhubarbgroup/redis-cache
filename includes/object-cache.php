@@ -532,7 +532,6 @@ class WP_Object_Cache {
 
         $this->cache_group_types();
 
-        // Assign global and blog prefixes for use with keys.
         if ( function_exists( 'is_multisite' ) ) {
             $this->global_prefix = is_multisite() ? '' : $table_prefix;
             $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
