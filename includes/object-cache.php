@@ -1765,6 +1765,7 @@ class WP_Object_Cache {
      * Executes Lua flush script on Redis cluster.
      *
      * @param  callable $script Callable executing the Lua script.
+     * @throws \Exception If connecting or authenticating with a cluster primary fails.
      * @return array|false  Returns array on success, false on failure
      */
     protected function execute_lua_script_on_cluster( $script ) {
@@ -1783,18 +1784,40 @@ class WP_Object_Cache {
                 stream_set_timeout( $master->getConnection()->getResource(), $timeout );
             }
         } else {
-            try {
-                foreach ( $this->redis->_masters() as $master ) {
-                    $this->redis = new Redis();
-                    $this->redis->connect( $master[0], $master[1], 0, null, 0, $flushTimeout );
+            if ( ! is_array( WP_REDIS_CLUSTER ) ) {
+                return false;
+            }
 
+            $credentials = $this->build_credentials( $this->build_parameters() );
+            $seeds = $this->build_cluster_connection_array();
+            $context = defined( 'WP_REDIS_SSL_CONTEXT' ) ? WP_REDIS_SSL_CONTEXT : [];
+            $tls = $context || preg_grep( '#^(?:tls|ssl|rediss)://#i', $seeds );
+
+            try {
+                if ( $context && version_compare( phpversion( 'redis' ), '5.3.0', '<' ) ) {
+                    throw new Exception( 'PhpRedis v5.3.0 or newer is required for a custom TLS context on cluster primaries.' );
+                }
+
+                foreach ( $this->redis->_masters() as $master ) {
+                    $host = $tls ? 'tls://' . preg_replace( '#^\w+://#', '', $master[0] ) : $master[0];
+                    $args = [ $host, $master[1], 0, null, 0, $flushTimeout ];
+                    if ( $context ) {
+                        $args[] = [ 'stream' => $context ];
+                    }
+
+                    $node = new Redis();
+                    if ( ! $node->connect( ...$args ) || ( $credentials !== null && ! $node->auth( $credentials ) ) ) {
+                        throw new Exception( 'Could not connect to the Redis Cluster primary with the configured credentials.' );
+                    }
+
+                    $this->redis = $node;
                     $results[] = $this->parse_redis_response( $script() );
                 }
             } catch ( Exception $exception ) {
                 $this->handle_exception( $exception );
-                $this->redis = $redis;
-
                 return false;
+            } finally {
+                $this->redis = $redis;
             }
         }
 
