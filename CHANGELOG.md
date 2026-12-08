@@ -4,6 +4,7 @@
 
 - Removed the deprecated and risky `WP_REDIS_GRACEFUL` behavior
 - Only allow alphanumeric characters in the Cloudways key prefix
+- Ignore the client-sent `X-App-User` header when setting the Cloudways key prefix
 - Fail with a Redis error when `WP_REDIS_IGBINARY` is enabled but igbinary isn't loaded
 - Fixed PhpRedis ignoring `WP_REDIS_DATABASE` when using `WP_REDIS_SHARDS`
 - Fixed PhpRedis Cluster group flushes ignoring configured credentials and TLS settings

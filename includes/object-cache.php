@@ -245,7 +245,7 @@ function wp_cache_init() {
 
     // Set unique prefix for sites hosted on Cloudways.
     if ( ! defined( 'WP_REDIS_PREFIX' ) && isset( $_SERVER['cw_allowed_ip'] ) ) {
-        define( 'WP_REDIS_PREFIX', preg_replace( '/[^a-z0-9]/i', '', (string) getenv( 'HTTP_X_APP_USER' ) ) );
+        define( 'WP_REDIS_PREFIX', preg_replace( '/[^a-z0-9]/i', '', (string) getenv( 'HTTP_X_APP_USER', true ) ) );
     }
 
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
