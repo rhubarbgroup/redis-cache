@@ -2,15 +2,13 @@
 
 ## Unreleased
 
-- Support `WP_REDIS_SELECTIVE_FLUSH` and `WP_REDIS_UNFLUSHABLE_GROUPS`
-- Deprecated `WP_REDIS_GRACEFUL`, it no longer has any effect and defining it triggers a `_doing_it_wrong()` notice
+- Removed the deprecated and risky `WP_REDIS_GRACEFUL` behavior
 - Only allow alphanumeric characters in the Cloudways key prefix
-- Fail with a Redis error when `WP_REDIS_IGBINARY` is enabled but igbinary isn't loaded, instead of silently mixing serializers
+- Fail with a Redis error when `WP_REDIS_IGBINARY` is enabled but igbinary isn't loaded
 - Fixed PhpRedis ignoring `WP_REDIS_DATABASE` when using `WP_REDIS_SHARDS`
-- Fixed group and selective flushes when the key prefix or group name contains quotes or glob characters
-- Fixed selective flushes deleting unflushable groups whose names contain `-`, such as `wc-session`
 - Fixed PhpRedis Cluster group flushes ignoring configured credentials and TLS settings
-- Fixed a fatal error instead of the Redis error screen when `advanced-cache.php` loads the drop-in early
+- Fixed a rare fatal error when `advanced-cache.php` loads the drop-in early
+- Fixed a few group and selective flushing issues
 
 ## 3.0.2
 
