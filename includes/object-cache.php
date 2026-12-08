@@ -382,6 +382,13 @@ class WP_Object_Cache {
     private $redis_connected = false;
 
     /**
+     * Whether a reconnect has already been attempted for this request.
+     *
+     * @var bool
+     */
+    private $reconnect_attempted = false;
+
+    /**
      * Whether to use igbinary serialization.
      *
      * @var bool
@@ -3117,12 +3124,118 @@ LUA;
     }
 
     /**
+     * Re-establish a connection dropped mid-request.
+     *
+     * A persistent connection to a managed Redis/Valkey service dies whenever a node rolls or the primary
+     * fails over. Only fires when a working connection dropped, and only once per
+     * request, so a genuine outage still fails fast down the normal path rather than
+     * redialling on every cache call.
+     *
+     * @param \Exception $exception Exception thrown by the failed command.
+     * @return bool True when the connection was re-established.
+     */
+    protected function reconnect_after_dropped_connection( $exception ) {
+        if ( ! $this->redis_connected || $this->reconnect_attempted ) {
+            return false;
+        }
+
+        $message = strtolower( $exception->getMessage() );
+        $dropped = false;
+
+        foreach ( [
+            'went away',
+            'connection lost',
+            'connection closed',
+            'connection is closed',
+            'connection reset',
+            'connection refused',
+            'broken pipe',
+            'socket error',
+            'read error on connection',
+            'failed while reconnecting',
+        ] as $needle ) {
+            if ( strpos( $message, $needle ) !== false ) {
+                $dropped = true;
+                break;
+            }
+        }
+
+        if ( ! $dropped ) {
+            return false;
+        }
+
+        // Only a genuine reconnect attempt consumes the one-shot budget.
+        //
+        // This is tidiness, not a behaviour change: handle_exception() sets
+        // redis_connected = false the moment this returns false, and that flag is
+        // only ever set true in the constructor — so after an unrelated exception
+        // the `! $this->redis_connected` guard above already blocks every later
+        // reconnect, whatever this flag says.
+        //
+        // Still unhandled: a second failover in the same request AFTER a successful
+        // reconnect. reconnect_attempted stays true and redis_connected stays true,
+        // so that one degrades. Left alone deliberately — resetting the flag here
+        // would reintroduce the redial-on-every-cache-call behaviour the one-shot
+        // budget exists to prevent.
+        $this->reconnect_attempted = true;
+
+        try {
+            if ( method_exists( $this->redis, 'close' ) ) {
+                @$this->redis->close();
+            }
+        } catch ( Exception $ignored ) {
+            // Connection is already gone — nothing to close.
+        }
+
+        try {
+            $client = $this->determine_client();
+            $parameters = $this->build_parameters();
+
+            switch ( $client ) {
+                case 'phpredis':
+                    $this->connect_using_phpredis( $parameters );
+                    break;
+                case 'relay':
+                    $this->connect_using_relay( $parameters );
+                    break;
+                case 'credis':
+                    $this->connect_using_credis( $parameters );
+                    break;
+                case 'predis':
+                default:
+                    $this->connect_using_predis( $parameters );
+                    break;
+            }
+
+            $this->redis->ping();
+        } catch ( Exception $ignored ) {
+            return false;
+        }
+
+        error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+            sprintf(
+                'Redis object cache reconnected after dropped connection: %s',
+                $exception->getMessage()
+            )
+        );
+
+        return true;
+    }
+
+    /**
      * Log the Redis failure and show the Redis error screen.
      *
      * @param \Exception $exception  Exception thrown.
      * @return void
      */
     protected function handle_exception( $exception ) {
+        // Otherwise any dropped connection is treated as a total outage — every group is
+        // forced into ignored_groups and the error screen is shown. Try a single
+        // reconnect first.
+        if ( $this->reconnect_after_dropped_connection( $exception ) ) {
+            return;
+        }
+
         $this->redis_connected = false;
 
         // When Redis is unavailable, fall back to the internal cache by forcing all groups to be "no redis" groups.
