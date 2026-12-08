@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.1.0
 
 - Removed the deprecated and risky `WP_REDIS_GRACEFUL` behavior
 - Only allow alphanumeric characters in the Cloudways key prefix
