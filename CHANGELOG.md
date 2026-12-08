@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1.0
+
+- Removed the deprecated and risky `WP_REDIS_GRACEFUL` behavior
+- Only allow alphanumeric characters in the Cloudways key prefix
+- Fail with a Redis error when `WP_REDIS_IGBINARY` is enabled but igbinary isn't loaded
+- Fixed PhpRedis ignoring `WP_REDIS_DATABASE` when using `WP_REDIS_SHARDS`
+- Fixed PhpRedis Cluster group flushes ignoring configured credentials and TLS settings
+- Fixed a rare fatal error when `advanced-cache.php` loads the drop-in early
+- Fixed a few group and selective flushing issues
+
 ## 3.0.2
 
 - Show Admin Bar node on mobile (disable using `WP_REDIS_DISABLE_MOBILE_ADMINBAR`)

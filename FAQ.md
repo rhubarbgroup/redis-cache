@@ -90,6 +90,8 @@ maxmemory-policy allkeys-lru
 
 With persistence enabled, Redis Server reloads an old snapshot after a crash and serves stale data. Without it, Redis Server restarts empty almost instantly and always matches the database.
 
+Disabling persistence doesn't delete an existing `dump.rdb`, which Redis Server still loads on startup, so remove it.
+
 Also set a `maxmemory` limit that fits your server, so Redis Server can't use up all of its memory. The eviction policy only applies once that limit is set.
 
 If you're running more than one server, use [Redis Sentinel](https://github.com/rhubarbgroup/redis-cache#scaling) for high availability (requires Predis or Credis).
