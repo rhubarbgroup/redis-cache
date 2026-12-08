@@ -562,17 +562,7 @@ class WP_Object_Cache {
                     break;
             }
 
-            if ( defined( 'WP_REDIS_CLUSTER' ) ) {
-                $connectionId = is_string( WP_REDIS_CLUSTER )
-                    ? WP_REDIS_CLUSTER
-                    : current( $this->build_cluster_connection_array() );
-
-                $this->diagnostics[ 'ping' ] = $client === 'predis'
-                    ? $this->redis->getClientBy( 'id', $connectionId )->ping()
-                    : $this->redis->ping( $connectionId );
-            } else {
-                $this->diagnostics[ 'ping' ] = $this->redis->ping();
-            }
+            $this->diagnostics[ 'ping' ] = $this->ping_server( $client );
 
             $this->redis_connected = true;
         } catch ( Exception $exception ) {
@@ -584,6 +574,26 @@ class WP_Object_Cache {
             $this->global_prefix = is_multisite() ? '' : $table_prefix;
             $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
         }
+    }
+
+    /**
+     * Ping the server. A cluster has to be told which node to ask.
+     *
+     * @param string $client Client name.
+     * @return mixed
+     */
+    protected function ping_server( $client ) {
+        if ( ! defined( 'WP_REDIS_CLUSTER' ) ) {
+            return $this->redis->ping();
+        }
+
+        $connectionId = is_string( WP_REDIS_CLUSTER )
+            ? WP_REDIS_CLUSTER
+            : current( $this->build_cluster_connection_array() );
+
+        return $client === 'predis'
+            ? $this->redis->getClientBy( 'id', $connectionId )->ping()
+            : $this->redis->ping( $connectionId );
     }
 
     /**
@@ -3152,6 +3162,9 @@ LUA;
             'broken pipe',
             'socket error',
             'read error on connection',
+            'error while reading',
+            'error while writing',
+            'no connections available',
             'failed while reconnecting',
         ] as $needle ) {
             if ( strpos( $message, $needle ) !== false ) {
@@ -3207,7 +3220,7 @@ LUA;
                     break;
             }
 
-            $this->redis->ping();
+            $this->ping_server( $client );
         } catch ( Exception $ignored ) {
             return false;
         }
