@@ -3181,10 +3181,10 @@ LUA;
 
         try {
             if ( method_exists( $this->redis, 'close' ) ) {
-                @$this->redis->close();
+                $this->redis->close();
             }
         } catch ( Exception $ignored ) {
-            // Connection is already gone — nothing to close.
+            unset( $ignored ); // The connection is already gone.
         }
 
         try {
