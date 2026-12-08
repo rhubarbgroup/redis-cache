@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3.
 msgid ""
 msgstr ""
-"Project-Id-Version: Redis Object Cache 3.0.0\n"
+"Project-Id-Version: Redis Object Cache 3.1.1-dev\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/redis-cache\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-09-18T18:22:11+00:00\n"
+"POT-Creation-Date: 2026-12-08T18:13:31+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: redis-cache\n"
@@ -59,8 +59,8 @@ msgid "Diagnostics"
 msgstr ""
 
 #: includes/class-plugin.php:251
-#: includes/class-plugin.php:778
-#: includes/ui/widget.php:38
+#: includes/class-plugin.php:789
+#: includes/ui/widget.php:42
 msgid "Settings"
 msgstr ""
 
@@ -71,25 +71,25 @@ msgstr ""
 
 #: includes/class-plugin.php:395
 #: includes/ui/tabs/metrics.php:17
-#: includes/ui/widget.php:18
+#: includes/ui/widget.php:22
 msgid "Time"
 msgstr ""
 
 #: includes/class-plugin.php:396
 #: includes/ui/tabs/metrics.php:22
-#: includes/ui/widget.php:23
+#: includes/ui/widget.php:27
 msgid "Bytes"
 msgstr ""
 
 #: includes/class-plugin.php:397
 #: includes/ui/tabs/metrics.php:27
-#: includes/ui/widget.php:28
+#: includes/ui/widget.php:32
 msgid "Ratio"
 msgstr ""
 
 #: includes/class-plugin.php:398
 #: includes/ui/tabs/metrics.php:32
-#: includes/ui/widget.php:33
+#: includes/ui/widget.php:37
 msgid "Calls"
 msgstr ""
 
@@ -126,7 +126,7 @@ msgid "Not connected"
 msgstr ""
 
 #: includes/class-plugin.php:569
-#: includes/ui/tabs/overview.php:286
+#: includes/ui/tabs/overview.php:290
 msgid "Unknown"
 msgstr ""
 
@@ -148,145 +148,145 @@ msgstr ""
 msgid "Object Cache"
 msgstr ""
 
-#: includes/class-plugin.php:770
-#: includes/ui/tabs/overview.php:298
+#: includes/class-plugin.php:779
+#: includes/ui/tabs/overview.php:302
 msgid "Flush Cache"
 msgstr ""
 
 #. translators: %s = The status of the Redis connection.
-#: includes/class-plugin.php:794
+#: includes/class-plugin.php:806
 #, php-format
 msgid "Status: %s"
 msgstr ""
 
 #. translators: 1: Hit ratio, 2: Hits, 3: Misses. 4: Human-readable size of cache.
-#: includes/class-plugin.php:814
+#: includes/class-plugin.php:826
 #, php-format
 msgid "(Current page) Hit Ratio: %1$s%%, Hits %2$s, Misses: %3$s, Size: %4$s"
 msgstr ""
 
-#: includes/class-plugin.php:862
+#: includes/class-plugin.php:870
 msgid "Flushing cache..."
 msgstr ""
 
-#: includes/class-plugin.php:938
-#: includes/class-plugin.php:1092
+#: includes/class-plugin.php:913
+#: includes/class-plugin.php:1067
 msgid "Object cache flushed."
 msgstr ""
 
-#: includes/class-plugin.php:944
-#: includes/class-plugin.php:1094
+#: includes/class-plugin.php:919
+#: includes/class-plugin.php:1069
 msgid "Object cache could not be flushed."
 msgstr ""
 
-#: includes/class-plugin.php:976
+#: includes/class-plugin.php:951
 #: includes/cli/class-commands.php:89
 msgid "Object cache enabled."
 msgstr ""
 
-#: includes/class-plugin.php:982
+#: includes/class-plugin.php:957
 #: includes/cli/class-commands.php:91
 msgid "Object cache could not be enabled."
 msgstr ""
 
-#: includes/class-plugin.php:1006
-#: includes/cli/class-commands.php:140
+#: includes/class-plugin.php:981
+#: includes/cli/class-commands.php:137
 msgid "Object cache disabled."
 msgstr ""
 
-#: includes/class-plugin.php:1012
-#: includes/cli/class-commands.php:142
+#: includes/class-plugin.php:987
+#: includes/cli/class-commands.php:139
 msgid "Object cache could not be disabled."
 msgstr ""
 
-#: includes/class-plugin.php:1037
-#: includes/cli/class-commands.php:189
+#: includes/class-plugin.php:1012
+#: includes/cli/class-commands.php:184
 msgid "Updated object cache drop-in and enabled Redis object cache."
 msgstr ""
 
-#: includes/class-plugin.php:1043
-#: includes/cli/class-commands.php:191
+#: includes/class-plugin.php:1018
+#: includes/cli/class-commands.php:186
 msgid "Object cache drop-in could not be updated."
 msgstr ""
 
-#: includes/class-plugin.php:1090
+#: includes/class-plugin.php:1065
 msgid "Invalid Nonce."
 msgstr ""
 
 #. translators: %s = Action link to update the drop-in.
-#: includes/class-plugin.php:1116
+#: includes/class-plugin.php:1091
 #, php-format
 msgid "The Object Cache Pro plugin appears to be installed and should be used. You can safely <a href=\"%s\">uninstall Redis Object Cache</a>."
 msgstr ""
 
-#: includes/class-plugin.php:1148
+#: includes/class-plugin.php:1123
 msgid "Object Cache Pro!"
 msgstr ""
 
 #. translators: %s = Link to the plugin setting screen.
-#: includes/class-plugin.php:1151
+#: includes/class-plugin.php:1126
 #, php-format
 msgid "A <u>business class</u> object cache backend. Truly reliable, highly-optimized and fully customizable, with a <u>dedicated engineer</u> when you most need it. <a href=\"%s\">Learn more »</a>"
 msgstr ""
 
-#: includes/class-plugin.php:1196
+#: includes/class-plugin.php:1171
 msgid "Object Cache Pro + WooCommerce = ❤️"
 msgstr ""
 
 #. translators: %s = Link to the plugin's settings screen.
-#: includes/class-plugin.php:1199
+#: includes/class-plugin.php:1174
 #, php-format
 msgid "Object Cache Pro is a <u>business class</u> object cache that’s highly-optimized for WooCommerce to provide true reliability, peace of mind and faster load times for your store. <a style=\"color: #bb77ae;\" href=\"%s\">Learn more »</a>"
 msgstr ""
 
 #. translators: %1$d = number of objects. %2$s = human-readable size of cache. %3$s = name of the used client.
-#: includes/class-plugin.php:1323
+#: includes/class-plugin.php:1315
 #, php-format
 msgid "Retrieved %1$d objects (%2$s) from Redis using %3$s."
 msgstr ""
 
-#: includes/class-plugin.php:1438
+#: includes/class-plugin.php:1436
 msgid "File modifications are not allowed."
 msgstr ""
 
-#: includes/class-plugin.php:1442
+#: includes/class-plugin.php:1440
 msgid "Could not initialize filesystem."
 msgstr ""
 
-#: includes/class-plugin.php:1453
+#: includes/class-plugin.php:1451
 msgid "Object cache drop-in is not writable."
 msgstr ""
 
-#: includes/class-plugin.php:1463
+#: includes/class-plugin.php:1461
 msgid "Object cache file doesn’t exist."
 msgstr ""
 
-#: includes/class-plugin.php:1468
+#: includes/class-plugin.php:1466
 msgid "Test file exists, but couldn’t be deleted."
 msgstr ""
 
-#: includes/class-plugin.php:1473
+#: includes/class-plugin.php:1471
 msgid "Content directory is not writable."
 msgstr ""
 
-#: includes/class-plugin.php:1477
+#: includes/class-plugin.php:1475
 msgid "Failed to copy test file."
 msgstr ""
 
-#: includes/class-plugin.php:1481
+#: includes/class-plugin.php:1479
 msgid "Copied test file doesn’t exist."
 msgstr ""
 
-#: includes/class-plugin.php:1487
+#: includes/class-plugin.php:1485
 msgid "Couldn’t verify test file contents."
 msgstr ""
 
-#: includes/class-plugin.php:1491
+#: includes/class-plugin.php:1489
 msgid "Copied test file couldn’t be deleted."
 msgstr ""
 
 #: includes/class-qm-collector.php:77
-#: includes/ui/tabs/overview.php:71
+#: includes/ui/tabs/overview.php:75
 msgid "Disabled"
 msgstr ""
 
@@ -307,7 +307,7 @@ msgid "Redis object cache already enabled."
 msgstr ""
 
 #: includes/cli/class-commands.php:61
-#: includes/cli/class-commands.php:121
+#: includes/cli/class-commands.php:118
 msgid "A foreign object cache drop-in was found. To use Redis for object caching, run: `wp redis update-dropin`."
 msgstr ""
 
@@ -317,42 +317,42 @@ msgstr ""
 msgid "Object cache could not be enabled. Redis server is unreachable: %s"
 msgstr ""
 
-#: includes/cli/class-commands.php:115
+#: includes/cli/class-commands.php:114
 msgid "No object cache drop-in found."
 msgstr ""
 
 #. translators: %s = The Redis connection error message.
-#: includes/cli/class-commands.php:186
+#: includes/cli/class-commands.php:181
 #, php-format
 msgid "Object cache drop-in could not be updated. Redis server is unreachable: %s"
 msgstr ""
 
-#: includes/object-cache.php:3059
+#: includes/object-cache.php:3186
 msgid "Error establishing a Redis connection"
 msgstr ""
 
 #. translators: %s = Formatted wp-config.php file name.
-#: includes/object-cache.php:3066
+#: includes/object-cache.php:3193
 #, php-format
 msgid "WordPress is unable to establish a connection to Redis. This means that the connection information in your %s file are incorrect, or that the Redis server is not reachable."
 msgstr ""
 
-#: includes/object-cache.php:3071
+#: includes/object-cache.php:3198
 msgid "Is the correct Redis host and port set?"
 msgstr ""
 
-#: includes/object-cache.php:3072
+#: includes/object-cache.php:3199
 msgid "Is the Redis server running?"
 msgstr ""
 
 #. translators: %s = Link to installation instructions.
-#: includes/object-cache.php:3077
+#: includes/object-cache.php:3204
 #, php-format
 msgid "If you need help, please read the <a href=\"%s\">installation instructions</a>."
 msgstr ""
 
 #. translators: %1$s = Formatted object-cache.php file name, %2$s = Formatted wp-content directory name.
-#: includes/object-cache.php:3084
+#: includes/object-cache.php:3211
 #, php-format
 msgid "To disable Redis, delete the %1$s file in the %2$s directory."
 msgstr ""
@@ -363,43 +363,43 @@ msgstr ""
 msgid "%s are disabled for this site."
 msgstr ""
 
-#: includes/ui/query-monitor.php:20
+#: includes/ui/query-monitor.php:22
 msgid "Status"
 msgstr ""
 
-#: includes/ui/query-monitor.php:25
+#: includes/ui/query-monitor.php:27
 msgid "Hit Ratio"
 msgstr ""
 
-#: includes/ui/query-monitor.php:30
+#: includes/ui/query-monitor.php:32
 msgid "Hits"
 msgstr ""
 
-#: includes/ui/query-monitor.php:35
+#: includes/ui/query-monitor.php:37
 msgid "Misses"
 msgstr ""
 
-#: includes/ui/query-monitor.php:40
+#: includes/ui/query-monitor.php:42
 msgid "Size"
 msgstr ""
 
-#: includes/ui/query-monitor.php:50
+#: includes/ui/query-monitor.php:52
 msgid "Errors"
 msgstr ""
 
-#: includes/ui/query-monitor.php:73
+#: includes/ui/query-monitor.php:75
 msgid "Global Groups"
 msgstr ""
 
-#: includes/ui/query-monitor.php:87
+#: includes/ui/query-monitor.php:89
 msgid "Non-persistent Groups"
 msgstr ""
 
-#: includes/ui/query-monitor.php:101
+#: includes/ui/query-monitor.php:103
 msgid "Unflushable Groups"
 msgstr ""
 
-#: includes/ui/query-monitor.php:115
+#: includes/ui/query-monitor.php:117
 msgid "Metadata"
 msgstr ""
 
@@ -412,75 +412,75 @@ msgid "Need more performance and reliability?"
 msgstr ""
 
 #. translators: %s = Object Cache Pro.
-#: includes/ui/settings.php:83
+#: includes/ui/settings.php:84
 #, php-format
 msgid "Check out %s"
 msgstr ""
 
-#: includes/ui/settings.php:87
+#: includes/ui/settings.php:88
 msgid "<strong>A business class object cache backend.</strong> Truly reliable, highly-optimized and fully customizable, with a <u>dedicated engineer</u> when you most need it."
 msgstr ""
 
-#: includes/ui/settings.php:90
+#: includes/ui/settings.php:91
 msgid "Rewritten for raw performance"
 msgstr ""
 
-#: includes/ui/settings.php:91
+#: includes/ui/settings.php:92
 msgid "100% WordPress API compliant"
 msgstr ""
 
-#: includes/ui/settings.php:92
+#: includes/ui/settings.php:93
 msgid "Faster serialization and compression"
 msgstr ""
 
-#: includes/ui/settings.php:93
+#: includes/ui/settings.php:94
 msgid "Easy debugging & logging"
 msgstr ""
 
-#: includes/ui/settings.php:94
+#: includes/ui/settings.php:95
 msgid "Cache prefetching and analytics"
 msgstr ""
 
-#: includes/ui/settings.php:95
+#: includes/ui/settings.php:96
 msgid "Fully unit tested (100% code coverage)"
 msgstr ""
 
-#: includes/ui/settings.php:96
+#: includes/ui/settings.php:97
 msgid "Secure connections with TLS"
 msgstr ""
 
-#: includes/ui/settings.php:97
+#: includes/ui/settings.php:98
 msgid "Health checks via WordPress & WP CLI"
 msgstr ""
 
-#: includes/ui/settings.php:98
+#: includes/ui/settings.php:99
 msgid "Optimized for WooCommerce, Jetpack & Yoast SEO"
 msgstr ""
 
-#: includes/ui/settings.php:102
+#: includes/ui/settings.php:103
 msgid "Learn more"
 msgstr ""
 
-#: includes/ui/settings.php:116
+#: includes/ui/settings.php:117
 msgid "Your site meets the system requirements for the Pro version."
 msgstr ""
 
-#: includes/ui/settings.php:123
+#: includes/ui/settings.php:124
 msgid "Your site <i>does not</i> meet the requirements for the Pro version:"
 msgstr ""
 
 #. translators: %s = PHP Version.
-#: includes/ui/settings.php:132
+#: includes/ui/settings.php:133
 #, php-format
 msgid "The current version of PHP (%s) is too old. PHP 7.2 or newer is required."
 msgstr ""
 
-#: includes/ui/settings.php:141
+#: includes/ui/settings.php:142
 msgid "The PhpRedis extension is not installed."
 msgstr ""
 
 #. translators: %s = Version of the PhpRedis extension.
-#: includes/ui/settings.php:148
+#: includes/ui/settings.php:149
 #, php-format
 msgid "The current version of the PhpRedis extension (%s) is too old. PhpRedis 3.1.1 or newer is required."
 msgstr ""
@@ -494,149 +494,149 @@ msgid "Copied!"
 msgstr ""
 
 #: includes/ui/tabs/metrics.php:16
-#: includes/ui/widget.php:17
+#: includes/ui/widget.php:21
 msgid "The total amount of time (in milliseconds) it took Redis to return cache data."
 msgstr ""
 
 #: includes/ui/tabs/metrics.php:21
-#: includes/ui/widget.php:22
+#: includes/ui/widget.php:26
 msgid "The total amount of bytes that was retrieved from Redis."
 msgstr ""
 
 #: includes/ui/tabs/metrics.php:26
-#: includes/ui/widget.php:27
+#: includes/ui/widget.php:31
 msgid "The hit/miss ratio of cache data that was already cached."
 msgstr ""
 
 #: includes/ui/tabs/metrics.php:31
-#: includes/ui/widget.php:32
+#: includes/ui/widget.php:36
 msgid "The total amount of commands sent to Redis."
 msgstr ""
 
-#: includes/ui/tabs/overview.php:27
+#: includes/ui/tabs/overview.php:31
 msgid "Redis is unreachable:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:36
+#: includes/ui/tabs/overview.php:40
 msgid "Status:"
 msgstr ""
 
 #. translators: %s = the WP_REDIS_DISABLED config constant, wrapped in a <code> tag.
-#: includes/ui/tabs/overview.php:55
+#: includes/ui/tabs/overview.php:59
 #, php-format
 msgid "The object cache is disabled because the %s constant is set."
 msgstr ""
 
-#: includes/ui/tabs/overview.php:65
+#: includes/ui/tabs/overview.php:69
 msgid "Filesystem:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:76
+#: includes/ui/tabs/overview.php:80
 msgid "Not writeable"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:82
+#: includes/ui/tabs/overview.php:86
 msgid "Writeable"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:89
+#: includes/ui/tabs/overview.php:93
 msgid "Redis:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:94
+#: includes/ui/tabs/overview.php:98
 msgid "Reachable"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:99
+#: includes/ui/tabs/overview.php:103
 msgid "Unreachable"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:107
+#: includes/ui/tabs/overview.php:111
 msgid "Key Prefix:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:116
+#: includes/ui/tabs/overview.php:120
 msgid "Max. TTL:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:122
+#: includes/ui/tabs/overview.php:126
 msgid "This doesn’t appear to be a valid number."
 msgstr ""
 
-#: includes/ui/tabs/overview.php:134
+#: includes/ui/tabs/overview.php:138
 msgid "Connection"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:141
+#: includes/ui/tabs/overview.php:145
 msgid "Client:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:150
+#: includes/ui/tabs/overview.php:154
 msgid "Host:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:157
+#: includes/ui/tabs/overview.php:161
 msgid "Cluster:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:170
+#: includes/ui/tabs/overview.php:174
 msgid "Shards:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:183
+#: includes/ui/tabs/overview.php:187
 msgid "Servers:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:196
+#: includes/ui/tabs/overview.php:200
 msgid "Port:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:211
+#: includes/ui/tabs/overview.php:215
 msgid "Username:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:218
+#: includes/ui/tabs/overview.php:222
 msgid "Password:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:227
+#: includes/ui/tabs/overview.php:231
 msgid "Database:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:234
+#: includes/ui/tabs/overview.php:238
 msgid "Connection Timeout:"
 msgstr ""
 
 #. translators: %s = Redis connection/read timeout in seconds.
-#: includes/ui/tabs/overview.php:240
-#: includes/ui/tabs/overview.php:257
+#: includes/ui/tabs/overview.php:244
+#: includes/ui/tabs/overview.php:261
 #, php-format
 msgid "%ss"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:251
+#: includes/ui/tabs/overview.php:255
 msgid "Read Timeout:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:268
+#: includes/ui/tabs/overview.php:272
 msgid "Retry Interval:"
 msgstr ""
 
 #. translators: %s = Redis retry interval in milliseconds.
-#: includes/ui/tabs/overview.php:274
+#: includes/ui/tabs/overview.php:278
 #, php-format
 msgid "%sms"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:285
+#: includes/ui/tabs/overview.php:289
 msgid "Redis Version:"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:305
+#: includes/ui/tabs/overview.php:309
 msgid "Disable Object Cache"
 msgstr ""
 
-#: includes/ui/tabs/overview.php:311
 #: includes/ui/tabs/overview.php:315
+#: includes/ui/tabs/overview.php:319
 msgid "Enable Object Cache"
 msgstr ""
