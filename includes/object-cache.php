@@ -1892,7 +1892,7 @@ class WP_Object_Cache {
 
             $start_time = microtime( true );
 
-            if ( $salt && $selective ) {
+            if ( '' !== (string) $salt && $selective ) {
                 $script = $this->get_flush_closure( $salt );
                 $results = $this->execute_lua_script( $script );
 
