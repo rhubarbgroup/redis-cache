@@ -1455,7 +1455,7 @@ class WP_Object_Cache {
             $this->cache_time += $execute_time;
         } catch ( Exception $exception ) {
             if ( isset( $tx ) ) {
-                $tx->discard();
+                $this->discard_transaction( $tx );
             }
 
             $this->handle_exception( $exception );
@@ -1691,7 +1691,7 @@ class WP_Object_Cache {
             $execute_time = microtime( true ) - $start_time;
         } catch ( Exception $exception ) {
             if ( isset( $tx ) ) {
-                $tx->discard();
+                $this->discard_transaction( $tx );
             }
 
             $this->handle_exception( $exception );
@@ -2570,7 +2570,7 @@ LUA;
             }
         } catch ( Exception $exception ) {
             if ( isset( $tx ) ) {
-                $tx->discard();
+                $this->discard_transaction( $tx );
             }
 
             $this->handle_exception( $exception );
@@ -3172,6 +3172,24 @@ LUA;
         }
 
         return false;
+    }
+
+    /**
+     * Discard a transaction or pipeline after one of its commands failed.
+     *
+     * The connection is usually gone by then, so `discard()` can fail too. That error is
+     * ignored, so the original one still reaches `handle_exception()`.
+     *
+     * @param mixed $tx Transaction or pipeline.
+     * @return void
+     */
+    protected function discard_transaction( $tx ) {
+        try {
+            $tx->discard();
+        } catch ( Exception $exception ) {
+            // The original error is handled by the caller.
+            unset( $exception );
+        }
     }
 
     /**
