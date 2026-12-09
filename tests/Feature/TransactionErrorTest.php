@@ -21,53 +21,67 @@ class TransactionErrorTest extends TestCase
         }
     }
 
-    public function testSetMultipleShowsErrorScreenWhenDiscardFails(): void
+    /**
+     * @dataProvider multiKeyCalls
+     */
+    public function testShowsErrorScreenWhenDiscardFails(string $method, array $args): void
     {
-        $this->breakConnection();
+        $this->useClient($this->clientWithFailingDiscard());
 
-        $this->expectErrorScreen();
-
-        $this->cache->set_multiple(['foo' => 'bar', 'baz' => 'qux']);
+        $this->assertErrorScreen($method, $args);
     }
 
-    public function testAddMultipleShowsErrorScreenWhenDiscardFails(): void
+    /**
+     * @dataProvider multiKeyCalls
+     */
+    public function testShowsErrorScreenWhenPipelineFails(string $method, array $args): void
     {
-        $this->breakConnection();
+        $this->useClient($this->clientWithFailingPipeline());
 
-        $this->expectErrorScreen();
-
-        $this->cache->add_multiple(['foo' => 'bar', 'baz' => 'qux']);
+        $this->assertErrorScreen($method, $args);
     }
 
-    public function testDeleteMultipleShowsErrorScreenWhenDiscardFails(): void
+    public static function multiKeyCalls(): array
     {
-        $this->breakConnection();
-
-        $this->expectErrorScreen();
-
-        $this->cache->delete_multiple(['foo', 'baz']);
+        return [
+            'set_multiple' => ['set_multiple', [['foo' => 'bar', 'baz' => 'qux']]],
+            'add_multiple' => ['add_multiple', [['foo' => 'bar', 'baz' => 'qux']]],
+            'delete_multiple' => ['delete_multiple', [['foo', 'baz']]],
+        ];
     }
 
-    private function expectErrorScreen(): void
+    /**
+     * Asserts that the call shows the error screen and fires the error action once,
+     * with the original error rather than the one from `discard()`.
+     */
+    private function assertErrorScreen(string $method, array $args): void
     {
+        $messages = [];
+
         add_action(
             'redis_object_cache_error',
-            function ($exception, $message) {
-                $this->assertSame('Connection lost', $message);
+            function ($exception, $message) use (&$messages) {
+                $messages[] = $message;
             },
             10,
             2
         );
 
-        $this->expectException(\WPDieException::class);
-        $this->expectExceptionMessage('Error establishing a Redis connection');
+        try {
+            $this->cache->{$method}(...$args);
+            $this->fail('The Redis error screen was not shown.');
+        } catch (\WPDieException $exception) {
+            $this->assertStringContainsString('Error establishing a Redis connection', $exception->getMessage());
+        }
+
+        $this->assertSame(['Connection lost'], $messages);
     }
 
     /**
-     * Replaces the Redis client with one whose pipeline fails on `exec()`,
-     * and whose `discard()` fails as well, like a dropped connection.
+     * A client whose pipeline fails on `exec()` and on `discard()`,
+     * like PhpRedis after the connection dropped.
      */
-    private function breakConnection(): void
+    private function clientWithFailingDiscard(): object
     {
         $pipeline = new class() {
             public function exec()
@@ -86,7 +100,7 @@ class TransactionErrorTest extends TestCase
             }
         };
 
-        $client = new class($pipeline) {
+        return new class($pipeline) {
             private $pipeline;
 
             public function __construct($pipeline)
@@ -104,7 +118,31 @@ class TransactionErrorTest extends TestCase
                 throw new \Exception('Connection lost');
             }
         };
+    }
 
+    /**
+     * A client that fails to create a pipeline, like Relay after the connection dropped.
+     */
+    private function clientWithFailingPipeline(): object
+    {
+        return new class() {
+            public function pipeline()
+            {
+                throw new \Exception('Connection lost');
+            }
+
+            public function __call($name, $arguments)
+            {
+                throw new \Exception('Connection lost');
+            }
+        };
+    }
+
+    /**
+     * Replaces the Redis client of the cache under test.
+     */
+    private function useClient(object $client): void
+    {
         $setClient = function ($client) {
             $this->redis = $client;
         };
