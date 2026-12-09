@@ -3287,13 +3287,19 @@ LUA;
          *
          * 1. Register the filter before the drop-in connects, in `wp-config.php` via the global
          *    `$wp_filter` array. A plugin or mu-plugin loads too late to catch a failed connection.
+         *
+         *        $GLOBALS['wp_filter']['redis_cache_unsafe_fail_open_may_corrupt_cache'][10][] = [
+         *            'function'      => 'my_fail_open',
+         *            'accepted_args' => 2,
+         *        ];
+         *
          * 2. Stop using Redis in other requests while it is failing, for example by defining
          *    `WP_REDIS_DISABLED` for a short time after this filter runs.
          * 3. Before Redis is used again, delete every key this site may have written, so no value
          *    from before or during the outage is read back.
          * 4. Return true only for the errors you handle; the exception is passed in.
          *
-         * @since 3.1.2
+         * @since 3.2.0
          * @param bool       $fail_open Whether to finish the request without Redis. Default false.
          * @param \Exception $exception The exception.
          */
