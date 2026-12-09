@@ -3270,9 +3270,38 @@ LUA;
             do_action( 'redis_object_cache_error', $exception, $exception->getMessage() );
         }
 
-        $this->show_error_and_die( $exception );
-
         $this->errors[] = $exception->getMessage();
+
+        /**
+         * Filters whether to finish the request without Redis instead of showing the error screen.
+         *
+         * Unsafe. Leave this alone unless you handle stale data yourself.
+         *
+         * Returning true brings back the old `WP_REDIS_GRACEFUL` behavior: the request carries on
+         * using only the in-memory cache. That is what caused cache corruption. A write, delete or
+         * flush that fails may or may not have reached Redis, so once Redis works again it can
+         * return old values, for example a post or option that was changed or deleted during the
+         * outage.
+         *
+         * To use it safely, you must do all of this yourself:
+         *
+         * 1. Register the filter before the drop-in connects, in `wp-config.php` via the global
+         *    `$wp_filter` array. A plugin or mu-plugin loads too late to catch a failed connection.
+         * 2. Stop using Redis in other requests while it is failing, for example by defining
+         *    `WP_REDIS_DISABLED` for a short time after this filter runs.
+         * 3. Before Redis is used again, delete every key this site may have written, so no value
+         *    from before or during the outage is read back.
+         * 4. Return true only for the errors you handle; the exception is passed in.
+         *
+         * @since 3.1.2
+         * @param bool       $fail_open Whether to finish the request without Redis. Default false.
+         * @param \Exception $exception The exception.
+         */
+        if ( function_exists( 'apply_filters' ) && apply_filters( 'redis_cache_unsafe_fail_open_may_corrupt_cache', false, $exception ) ) {
+            return;
+        }
+
+        $this->show_error_and_die( $exception );
     }
 
     /**
