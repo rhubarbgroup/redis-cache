@@ -3187,8 +3187,7 @@ LUA;
     protected function discard_transaction( $tx ) {
         try {
             $tx->discard();
-        } catch ( Exception $exception ) {
-            // 
+        } catch ( Exception $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- The caller handles the original error.
         }
     }
 
