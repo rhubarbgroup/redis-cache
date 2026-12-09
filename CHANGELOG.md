@@ -4,6 +4,7 @@
 
 - Reconnect and retry a failed read once per request, so a dropped connection during a failover no longer shows the error screen
 - Fixed a fatal error instead of the Redis error screen when a multi-key write or delete fails on a dropped connection
+- Take the Cloudways key prefix from the installation path instead of a request header
 
 ## 3.1.0
 

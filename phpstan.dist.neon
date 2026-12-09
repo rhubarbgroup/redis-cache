@@ -78,3 +78,9 @@ parameters:
             message: "#clusterName of class Credis_Cluster constructor expects#"
             count: 1
             path: tests/PHPStan/object-cache.php
+
+        # False positive, yoast/wp-test-utils defines ABSPATH as `true`
+        -
+            message: "#^Parameter \\#2 \\$subject of function preg_match expects string, true given\\.$#"
+            count: 1
+            path: tests/PHPStan/object-cache.php
