@@ -1380,52 +1380,52 @@ class WP_Object_Cache {
 
         $san_group = $this->sanitize_key_part( $group );
 
-        $tx = $this->redis->pipeline();
-
         $orig_exp = $expire;
         $expire = $this->validate_expiration( $expire );
         $derived_keys = [];
 
-        foreach ( $data as $key => $value ) {
-            /**
-             * Filters the cache expiration time
-             *
-             * @param int    $expiration The time in seconds the entry expires. 0 for no expiry.
-             * @param string $key        The cache key.
-             * @param string $group      The cache group.
-             * @param mixed  $orig_exp   The original expiration value before validation.
-             */
-            $expire = apply_filters( 'redis_cache_expiration', $expire, $key, $group, $orig_exp );
+        try {
+            $tx = $this->redis->pipeline();
 
-            $san_key = $this->sanitize_key_part( $key );
-            $derived_key = $this->fast_build_key( $san_key, $san_group );
-            $derived_keys[ $key ] = $derived_key;
+            foreach ( $data as $key => $value ) {
+                /**
+                 * Filters the cache expiration time
+                 *
+                 * @param int    $expiration The time in seconds the entry expires. 0 for no expiry.
+                 * @param string $key        The cache key.
+                 * @param string $group      The cache group.
+                 * @param mixed  $orig_exp   The original expiration value before validation.
+                 */
+                $expire = apply_filters( 'redis_cache_expiration', $expire, $key, $group, $orig_exp );
 
-            $serialized = $this->maybe_serialize( $value );
-            $this->cache_bytes += strlen( (string) $serialized );
+                $san_key = $this->sanitize_key_part( $key );
+                $derived_key = $this->fast_build_key( $san_key, $san_group );
+                $derived_keys[ $key ] = $derived_key;
 
-            $args = [ $derived_key, $serialized ];
+                $serialized = $this->maybe_serialize( $value );
+                $this->cache_bytes += strlen( (string) $serialized );
 
-            if ( $this->is_predis() ) {
-                $args[] = 'nx';
+                $args = [ $derived_key, $serialized ];
 
-                if ( $expire ) {
-                    $args[] = 'ex';
-                    $args[] = $expire;
+                if ( $this->is_predis() ) {
+                    $args[] = 'nx';
+
+                    if ( $expire ) {
+                        $args[] = 'ex';
+                        $args[] = $expire;
+                    }
+                } elseif ( $expire ) {
+                    $args[] = [
+                        'nx',
+                        'ex' => $expire,
+                    ];
+                } else {
+                    $args[] = [ 'nx' ];
                 }
-            } elseif ( $expire ) {
-                $args[] = [
-                    'nx',
-                    'ex' => $expire,
-                ];
-            } else {
-                $args[] = [ 'nx' ];
+
+                $tx->set( ...$args );
             }
 
-            $tx->set( ...$args );
-        }
-
-        try {
             $start_time = microtime( true );
 
             $method = $this->is_predis() ? 'execute' : 'exec';
@@ -2518,36 +2518,37 @@ LUA;
         $expiration = $this->validate_expiration( $expiration );
         $expirations = [];
 
-        $tx = $this->redis->pipeline();
         $keys = array_keys( $data );
 
-        foreach ( $data as $key => $value ) {
-            $san_key = $this->sanitize_key_part( $key );
-            $derived_key = $this->fast_build_key( $san_key, $san_group );
-            $derived_keys[ $key ] = $derived_key;
-
-            /**
-             * Filters the cache expiration time
-             *
-             * @param int    $expiration The time in seconds the entry expires. 0 for no expiry.
-             * @param string $key        The cache key.
-             * @param string $group      The cache group.
-             * @param mixed  $orig_exp   The original expiration value before validation.
-             */
-            $expiration = apply_filters( 'redis_cache_expiration', $expiration, $key, $group, $orig_exp );
-            $expirations[ $key ] = $expiration;
-
-            $serialized = $this->maybe_serialize( $value );
-            $this->cache_bytes += strlen( (string) $serialized );
-
-            if ( $expiration ) {
-                $tx->setex( $derived_key, $expiration, $serialized );
-            } else {
-                $tx->set( $derived_key, $serialized );
-            }
-        }
-
         try {
+            $tx = $this->redis->pipeline();
+
+            foreach ( $data as $key => $value ) {
+                $san_key = $this->sanitize_key_part( $key );
+                $derived_key = $this->fast_build_key( $san_key, $san_group );
+                $derived_keys[ $key ] = $derived_key;
+
+                /**
+                 * Filters the cache expiration time
+                 *
+                 * @param int    $expiration The time in seconds the entry expires. 0 for no expiry.
+                 * @param string $key        The cache key.
+                 * @param string $group      The cache group.
+                 * @param mixed  $orig_exp   The original expiration value before validation.
+                 */
+                $expiration = apply_filters( 'redis_cache_expiration', $expiration, $key, $group, $orig_exp );
+                $expirations[ $key ] = $expiration;
+
+                $serialized = $this->maybe_serialize( $value );
+                $this->cache_bytes += strlen( (string) $serialized );
+
+                if ( $expiration ) {
+                    $tx->setex( $derived_key, $expiration, $serialized );
+                } else {
+                    $tx->set( $derived_key, $serialized );
+                }
+            }
+
             $method = $this->is_predis() ? 'execute' : 'exec';
 
             $results = array_map(
