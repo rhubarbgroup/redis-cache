@@ -3188,8 +3188,7 @@ LUA;
         try {
             $tx->discard();
         } catch ( Exception $exception ) {
-            // The original error is handled by the caller.
-            unset( $exception );
+            // 
         }
     }
 
