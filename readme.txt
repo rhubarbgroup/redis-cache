@@ -5,7 +5,7 @@ Tags: redis, object cache, caching, performance, relay
 Requires at least: 4.6
 Tested up to: 7.2
 Requires PHP: 7.2
-Stable tag: 3.1.1-dev
+Stable tag: 3.1.1
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -60,6 +60,13 @@ Redis Object Cache has various WP CLI commands, for more information run `wp hel
 4. Dashboard widget, displaying recent response time metrics.
 
 == Changelog ==
+
+= 3.1.1 =
+
+- Reconnect and retry a failed read once per request, so a dropped connection during a failover no longer shows the error screen
+- Fixed a fatal error instead of the Redis error screen when a multi-key write or delete fails on a dropped connection
+- Take the Cloudways key prefix from the installation path instead of a request header
+- Fixed selective flushes flushing the whole database when the key prefix is `0`
 
 = 3.1.0 =
 
