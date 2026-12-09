@@ -3,7 +3,7 @@
  * Plugin Name: Redis Object Cache Drop-In
  * Plugin URI: https://wordpress.org/plugins/redis-cache/
  * Description: A persistent object cache backend powered by Redis. Supports Predis, PhpRedis, Relay, replication, sentinels, clustering and WP-CLI.
- * Version: 3.1.0
+ * Version: 3.1.1
  * Author: Till Krüss
  * Author URI: https://objectcache.pro
  * License: GPLv3
@@ -243,9 +243,9 @@ function wp_cache_init() {
         define( 'WP_REDIS_PREFIX', WP_CACHE_KEY_SALT );
     }
 
-    // Set unique prefix for sites hosted on Cloudways.
-    if ( ! defined( 'WP_REDIS_PREFIX' ) && isset( $_SERVER['cw_allowed_ip'] ) ) {
-        define( 'WP_REDIS_PREFIX', preg_replace( '/[^a-z0-9]/i', '', (string) getenv( 'HTTP_X_APP_USER' ) ) );
+    // Set unique prefix for sites hosted on Cloudways, using the app user from the installation path.
+    if ( ! defined( 'WP_REDIS_PREFIX' ) && isset( $_SERVER['cw_allowed_ip'] ) && preg_match( '#/([a-z0-9]+)/public_html/#', ABSPATH, $matches ) ) {
+        define( 'WP_REDIS_PREFIX', $matches[1] );
     }
 
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
@@ -380,6 +380,13 @@ class WP_Object_Cache {
      * @var bool
      */
     private $redis_connected = false;
+
+    /**
+     * Whether the connection was re-established during this request.
+     *
+     * @var bool
+     */
+    private $reconnected = false;
 
     /**
      * Whether to use igbinary serialization.
@@ -539,33 +546,7 @@ class WP_Object_Cache {
                 throw new Exception( '`WP_REDIS_IGBINARY` is enabled, but the igbinary extension is not loaded.' );
             }
 
-            switch ( $client ) {
-                case 'phpredis':
-                    $this->connect_using_phpredis( $parameters );
-                    break;
-                case 'relay':
-                    $this->connect_using_relay( $parameters );
-                    break;
-                case 'credis':
-                    $this->connect_using_credis( $parameters );
-                    break;
-                case 'predis':
-                default:
-                    $this->connect_using_predis( $parameters );
-                    break;
-            }
-
-            if ( defined( 'WP_REDIS_CLUSTER' ) ) {
-                $connectionId = is_string( WP_REDIS_CLUSTER )
-                    ? WP_REDIS_CLUSTER
-                    : current( $this->build_cluster_connection_array() );
-
-                $this->diagnostics[ 'ping' ] = $client === 'predis'
-                    ? $this->redis->getClientBy( 'id', $connectionId )->ping()
-                    : $this->redis->ping( $connectionId );
-            } else {
-                $this->diagnostics[ 'ping' ] = $this->redis->ping();
-            }
+            $this->connect( $client, $parameters );
 
             $this->redis_connected = true;
         } catch ( Exception $exception ) {
@@ -576,6 +557,74 @@ class WP_Object_Cache {
         if ( function_exists( 'is_multisite' ) ) {
             $this->global_prefix = is_multisite() ? '' : $table_prefix;
             $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
+        }
+    }
+
+    /**
+     * Connect to Redis using the given client and ping the server.
+     *
+     * @param  string $client     Client name returned by the `determine_client` method.
+     * @param  array  $parameters Connection parameters built by the `build_parameters` method.
+     * @return void
+     */
+    protected function connect( $client, $parameters ) {
+        switch ( $client ) {
+            case 'phpredis':
+                $this->connect_using_phpredis( $parameters );
+                break;
+            case 'relay':
+                $this->connect_using_relay( $parameters );
+                break;
+            case 'credis':
+                $this->connect_using_credis( $parameters );
+                break;
+            case 'predis':
+            default:
+                $this->connect_using_predis( $parameters );
+                break;
+        }
+
+        if ( defined( 'WP_REDIS_CLUSTER' ) ) {
+            $connectionId = is_string( WP_REDIS_CLUSTER )
+                ? WP_REDIS_CLUSTER
+                : current( $this->build_cluster_connection_array() );
+
+            $this->diagnostics[ 'ping' ] = $client === 'predis'
+                ? $this->redis->getClientBy( 'id', $connectionId )->ping()
+                : $this->redis->ping( $connectionId );
+        } else {
+            $this->diagnostics[ 'ping' ] = $this->redis->ping();
+        }
+    }
+
+    /**
+     * Run a read, and if it fails, reconnect and run it once more.
+     *
+     * Connections drop when a node is replaced or the primary fails over. Reads are safe to
+     * retry, but writes are not, because a failed write may or may not have been applied.
+     * Writes are never retried and still go through `handle_exception()`.
+     *
+     * Reconnects at most once per request, so an outage still fails fast.
+     *
+     * @param  callable $read Closure running the read command.
+     * @throws \Exception If the reconnect or the retried read fails.
+     * @return mixed
+     */
+    protected function retry_read( callable $read ) {
+        try {
+            return $read();
+        } catch ( Exception $exception ) {
+            if ( $this->reconnected ) {
+                throw $exception;
+            }
+
+            $this->reconnected = true;
+
+            error_log( 'Redis read failed, reconnecting: ' . $exception->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+
+            $this->connect( $this->determine_client(), $this->build_parameters() );
+
+            return $read();
         }
     }
 
@@ -1333,52 +1382,52 @@ class WP_Object_Cache {
 
         $san_group = $this->sanitize_key_part( $group );
 
-        $tx = $this->redis->pipeline();
-
         $orig_exp = $expire;
         $expire = $this->validate_expiration( $expire );
         $derived_keys = [];
 
-        foreach ( $data as $key => $value ) {
-            /**
-             * Filters the cache expiration time
-             *
-             * @param int    $expiration The time in seconds the entry expires. 0 for no expiry.
-             * @param string $key        The cache key.
-             * @param string $group      The cache group.
-             * @param mixed  $orig_exp   The original expiration value before validation.
-             */
-            $expire = apply_filters( 'redis_cache_expiration', $expire, $key, $group, $orig_exp );
+        try {
+            $tx = $this->redis->pipeline();
 
-            $san_key = $this->sanitize_key_part( $key );
-            $derived_key = $this->fast_build_key( $san_key, $san_group );
-            $derived_keys[ $key ] = $derived_key;
+            foreach ( $data as $key => $value ) {
+                /**
+                 * Filters the cache expiration time
+                 *
+                 * @param int    $expiration The time in seconds the entry expires. 0 for no expiry.
+                 * @param string $key        The cache key.
+                 * @param string $group      The cache group.
+                 * @param mixed  $orig_exp   The original expiration value before validation.
+                 */
+                $expire = apply_filters( 'redis_cache_expiration', $expire, $key, $group, $orig_exp );
 
-            $serialized = $this->maybe_serialize( $value );
-            $this->cache_bytes += strlen( (string) $serialized );
+                $san_key = $this->sanitize_key_part( $key );
+                $derived_key = $this->fast_build_key( $san_key, $san_group );
+                $derived_keys[ $key ] = $derived_key;
 
-            $args = [ $derived_key, $serialized ];
+                $serialized = $this->maybe_serialize( $value );
+                $this->cache_bytes += strlen( (string) $serialized );
 
-            if ( $this->is_predis() ) {
-                $args[] = 'nx';
+                $args = [ $derived_key, $serialized ];
 
-                if ( $expire ) {
-                    $args[] = 'ex';
-                    $args[] = $expire;
+                if ( $this->is_predis() ) {
+                    $args[] = 'nx';
+
+                    if ( $expire ) {
+                        $args[] = 'ex';
+                        $args[] = $expire;
+                    }
+                } elseif ( $expire ) {
+                    $args[] = [
+                        'nx',
+                        'ex' => $expire,
+                    ];
+                } else {
+                    $args[] = [ 'nx' ];
                 }
-            } elseif ( $expire ) {
-                $args[] = [
-                    'nx',
-                    'ex' => $expire,
-                ];
-            } else {
-                $args[] = [ 'nx' ];
+
+                $tx->set( ...$args );
             }
 
-            $tx->set( ...$args );
-        }
-
-        try {
             $start_time = microtime( true );
 
             $method = $this->is_predis() ? 'execute' : 'exec';
@@ -1408,7 +1457,7 @@ class WP_Object_Cache {
             $this->cache_time += $execute_time;
         } catch ( Exception $exception ) {
             if ( isset( $tx ) ) {
-                $tx->discard();
+                $this->discard_transaction( $tx );
             }
 
             $this->handle_exception( $exception );
@@ -1644,7 +1693,7 @@ class WP_Object_Cache {
             $execute_time = microtime( true ) - $start_time;
         } catch ( Exception $exception ) {
             if ( isset( $tx ) ) {
-                $tx->discard();
+                $this->discard_transaction( $tx );
             }
 
             $this->handle_exception( $exception );
@@ -1845,7 +1894,7 @@ class WP_Object_Cache {
 
             $start_time = microtime( true );
 
-            if ( $salt && $selective ) {
+            if ( '' !== (string) $salt && $selective ) {
                 $script = $this->get_flush_closure( $salt );
                 $results = $this->execute_lua_script( $script );
 
@@ -2135,7 +2184,11 @@ LUA;
         $start_time = microtime( true );
 
         try {
-            $result = $this->redis->get( $derived_key );
+            $result = $this->retry_read(
+                function () use ( $derived_key ) {
+                    return $this->redis->get( $derived_key );
+                }
+            );
         } catch ( Exception $exception ) {
             $this->handle_exception( $exception );
 
@@ -2271,10 +2324,15 @@ LUA;
         );
 
         try {
+            $values = $this->retry_read(
+                function () use ( $remaining_ids ) {
+                    return $this->redis->mget( $remaining_ids );
+                }
+            );
+
             $results = array_combine(
                 $remaining_keys,
-                $this->redis->mget( $remaining_ids )
-                    ?: array_fill( 0, count( $remaining_ids ), false )
+                $values ?: array_fill( 0, count( $remaining_ids ), false )
             );
         } catch ( Exception $exception ) {
             $this->handle_exception( $exception );
@@ -2462,36 +2520,37 @@ LUA;
         $expiration = $this->validate_expiration( $expiration );
         $expirations = [];
 
-        $tx = $this->redis->pipeline();
         $keys = array_keys( $data );
 
-        foreach ( $data as $key => $value ) {
-            $san_key = $this->sanitize_key_part( $key );
-            $derived_key = $this->fast_build_key( $san_key, $san_group );
-            $derived_keys[ $key ] = $derived_key;
-
-            /**
-             * Filters the cache expiration time
-             *
-             * @param int    $expiration The time in seconds the entry expires. 0 for no expiry.
-             * @param string $key        The cache key.
-             * @param string $group      The cache group.
-             * @param mixed  $orig_exp   The original expiration value before validation.
-             */
-            $expiration = apply_filters( 'redis_cache_expiration', $expiration, $key, $group, $orig_exp );
-            $expirations[ $key ] = $expiration;
-
-            $serialized = $this->maybe_serialize( $value );
-            $this->cache_bytes += strlen( (string) $serialized );
-
-            if ( $expiration ) {
-                $tx->setex( $derived_key, $expiration, $serialized );
-            } else {
-                $tx->set( $derived_key, $serialized );
-            }
-        }
-
         try {
+            $tx = $this->redis->pipeline();
+
+            foreach ( $data as $key => $value ) {
+                $san_key = $this->sanitize_key_part( $key );
+                $derived_key = $this->fast_build_key( $san_key, $san_group );
+                $derived_keys[ $key ] = $derived_key;
+
+                /**
+                 * Filters the cache expiration time
+                 *
+                 * @param int    $expiration The time in seconds the entry expires. 0 for no expiry.
+                 * @param string $key        The cache key.
+                 * @param string $group      The cache group.
+                 * @param mixed  $orig_exp   The original expiration value before validation.
+                 */
+                $expiration = apply_filters( 'redis_cache_expiration', $expiration, $key, $group, $orig_exp );
+                $expirations[ $key ] = $expiration;
+
+                $serialized = $this->maybe_serialize( $value );
+                $this->cache_bytes += strlen( (string) $serialized );
+
+                if ( $expiration ) {
+                    $tx->setex( $derived_key, $expiration, $serialized );
+                } else {
+                    $tx->set( $derived_key, $serialized );
+                }
+            }
+
             $method = $this->is_predis() ? 'execute' : 'exec';
 
             $results = array_map(
@@ -2514,7 +2573,7 @@ LUA;
             }
         } catch ( Exception $exception ) {
             if ( isset( $tx ) ) {
-                $tx->discard();
+                $this->discard_transaction( $tx );
             }
 
             $this->handle_exception( $exception );
@@ -3116,6 +3175,22 @@ LUA;
         }
 
         return false;
+    }
+
+    /**
+     * Discard a transaction or pipeline after one of its commands failed.
+     *
+     * The connection is usually gone by then, so `discard()` can fail too. That error is
+     * ignored, so the original one still reaches `handle_exception()`.
+     *
+     * @param mixed $tx Transaction or pipeline.
+     * @return void
+     */
+    protected function discard_transaction( $tx ) {
+        try {
+            $tx->discard();
+        } catch ( Exception $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- The caller handles the original error.
+        }
     }
 
     /**

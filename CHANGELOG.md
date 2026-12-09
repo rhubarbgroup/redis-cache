@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.1
+
+- Reconnect and retry a failed read once per request, so a dropped connection during a failover no longer shows the error screen
+- Fixed a fatal error instead of the Redis error screen when a multi-key write or delete fails on a dropped connection
+- Take the Cloudways key prefix from the installation path instead of a request header
+- Fixed selective flushes flushing the whole database when the key prefix is `0`
+
 ## 3.1.0
 
 - Removed the deprecated and risky `WP_REDIS_GRACEFUL` behavior
