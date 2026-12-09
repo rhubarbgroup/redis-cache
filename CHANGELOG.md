@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Reconnect and retry a failed read once per request, so a dropped connection during a failover no longer shows the error screen
+- Fixed a fatal error instead of the Redis error screen when a multi-key write or delete fails on a dropped connection
 
 ## 3.1.0
 
