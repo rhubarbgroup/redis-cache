@@ -243,9 +243,9 @@ function wp_cache_init() {
         define( 'WP_REDIS_PREFIX', WP_CACHE_KEY_SALT );
     }
 
-    // Set unique prefix for sites hosted on Cloudways.
-    if ( ! defined( 'WP_REDIS_PREFIX' ) && isset( $_SERVER['cw_allowed_ip'] ) ) {
-        define( 'WP_REDIS_PREFIX', preg_replace( '/[^a-z0-9]/i', '', (string) getenv( 'HTTP_X_APP_USER' ) ) );
+    // Set unique prefix for sites hosted on Cloudways, using the app user from the installation path.
+    if ( ! defined( 'WP_REDIS_PREFIX' ) && isset( $_SERVER['cw_allowed_ip'] ) && preg_match( '#/([a-z0-9]+)/public_html/#', ABSPATH, $matches ) ) {
+        define( 'WP_REDIS_PREFIX', $matches[1] );
     }
 
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
@@ -1892,7 +1892,7 @@ class WP_Object_Cache {
 
             $start_time = microtime( true );
 
-            if ( $salt && $selective ) {
+            if ( '' !== (string) $salt && $selective ) {
                 $script = $this->get_flush_closure( $salt );
                 $results = $this->execute_lua_script( $script );
 
@@ -3187,8 +3187,7 @@ LUA;
     protected function discard_transaction( $tx ) {
         try {
             $tx->discard();
-        } catch ( Exception $exception ) {
-            // 
+        } catch ( Exception $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- The caller handles the original error.
         }
     }
 
