@@ -382,6 +382,13 @@ class WP_Object_Cache {
     private $redis_connected = false;
 
     /**
+     * Whether the connection was re-established during this request.
+     *
+     * @var bool
+     */
+    private $reconnected = false;
+
+    /**
      * Whether to use igbinary serialization.
      *
      * @var bool
@@ -539,33 +546,7 @@ class WP_Object_Cache {
                 throw new Exception( '`WP_REDIS_IGBINARY` is enabled, but the igbinary extension is not loaded.' );
             }
 
-            switch ( $client ) {
-                case 'phpredis':
-                    $this->connect_using_phpredis( $parameters );
-                    break;
-                case 'relay':
-                    $this->connect_using_relay( $parameters );
-                    break;
-                case 'credis':
-                    $this->connect_using_credis( $parameters );
-                    break;
-                case 'predis':
-                default:
-                    $this->connect_using_predis( $parameters );
-                    break;
-            }
-
-            if ( defined( 'WP_REDIS_CLUSTER' ) ) {
-                $connectionId = is_string( WP_REDIS_CLUSTER )
-                    ? WP_REDIS_CLUSTER
-                    : current( $this->build_cluster_connection_array() );
-
-                $this->diagnostics[ 'ping' ] = $client === 'predis'
-                    ? $this->redis->getClientBy( 'id', $connectionId )->ping()
-                    : $this->redis->ping( $connectionId );
-            } else {
-                $this->diagnostics[ 'ping' ] = $this->redis->ping();
-            }
+            $this->connect( $client, $parameters );
 
             $this->redis_connected = true;
         } catch ( Exception $exception ) {
@@ -576,6 +557,74 @@ class WP_Object_Cache {
         if ( function_exists( 'is_multisite' ) ) {
             $this->global_prefix = is_multisite() ? '' : $table_prefix;
             $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
+        }
+    }
+
+    /**
+     * Connect to Redis using the given client and ping the server.
+     *
+     * @param  string $client     Client name returned by the `determine_client` method.
+     * @param  array  $parameters Connection parameters built by the `build_parameters` method.
+     * @return void
+     */
+    protected function connect( $client, $parameters ) {
+        switch ( $client ) {
+            case 'phpredis':
+                $this->connect_using_phpredis( $parameters );
+                break;
+            case 'relay':
+                $this->connect_using_relay( $parameters );
+                break;
+            case 'credis':
+                $this->connect_using_credis( $parameters );
+                break;
+            case 'predis':
+            default:
+                $this->connect_using_predis( $parameters );
+                break;
+        }
+
+        if ( defined( 'WP_REDIS_CLUSTER' ) ) {
+            $connectionId = is_string( WP_REDIS_CLUSTER )
+                ? WP_REDIS_CLUSTER
+                : current( $this->build_cluster_connection_array() );
+
+            $this->diagnostics[ 'ping' ] = $client === 'predis'
+                ? $this->redis->getClientBy( 'id', $connectionId )->ping()
+                : $this->redis->ping( $connectionId );
+        } else {
+            $this->diagnostics[ 'ping' ] = $this->redis->ping();
+        }
+    }
+
+    /**
+     * Run a read, and if it fails, reconnect and run it once more.
+     *
+     * Connections drop when a node is replaced or the primary fails over. Reads are safe to
+     * retry, but writes are not, because a failed write may or may not have been applied.
+     * Writes are never retried and still go through `handle_exception()`.
+     *
+     * Reconnects at most once per request, so an outage still fails fast.
+     *
+     * @param  callable $read Closure running the read command.
+     * @throws \Exception If the reconnect or the retried read fails.
+     * @return mixed
+     */
+    protected function retry_read( callable $read ) {
+        try {
+            return $read();
+        } catch ( Exception $exception ) {
+            if ( $this->reconnected ) {
+                throw $exception;
+            }
+
+            $this->reconnected = true;
+
+            error_log( 'Redis read failed, reconnecting: ' . $exception->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+
+            $this->connect( $this->determine_client(), $this->build_parameters() );
+
+            return $read();
         }
     }
 
@@ -2133,7 +2182,11 @@ LUA;
         $start_time = microtime( true );
 
         try {
-            $result = $this->redis->get( $derived_key );
+            $result = $this->retry_read(
+                function () use ( $derived_key ) {
+                    return $this->redis->get( $derived_key );
+                }
+            );
         } catch ( Exception $exception ) {
             $this->handle_exception( $exception );
 
@@ -2269,10 +2322,15 @@ LUA;
         );
 
         try {
+            $values = $this->retry_read(
+                function () use ( $remaining_ids ) {
+                    return $this->redis->mget( $remaining_ids );
+                }
+            );
+
             $results = array_combine(
                 $remaining_keys,
-                $this->redis->mget( $remaining_ids )
-                    ?: array_fill( 0, count( $remaining_ids ), false )
+                $values ?: array_fill( 0, count( $remaining_ids ), false )
             );
         } catch ( Exception $exception ) {
             $this->handle_exception( $exception );
