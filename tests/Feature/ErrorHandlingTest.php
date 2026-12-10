@@ -109,6 +109,26 @@ class ErrorHandlingTest extends TestCase
     }
 
     /**
+     * Global groups keep the shared key prefix after an error, including groups registered
+     * afterwards, so on multisite a value is still found after `switch_to_blog()`.
+     */
+    public function testGlobalGroupsStayGlobalAfterAnError(): void
+    {
+        $cache = $this->continuingCache();
+        $this->breakConnection($cache);
+
+        $this->assertFalse($cache->set('foo', 'bar'));
+        $cache->add_global_groups(['global-after-error']);
+
+        $this->assertTrue($this->bound($cache, function () {
+            return $this->is_global_group('global-cache-test');
+        }));
+        $this->assertTrue($this->bound($cache, function () {
+            return $this->is_global_group('global-after-error');
+        }));
+    }
+
+    /**
      * Replaces the Redis client with one that throws on every command,
      * like a client whose server was stopped or stopped responding.
      */

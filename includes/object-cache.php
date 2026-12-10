@@ -3033,11 +3033,7 @@ LUA;
     public function add_global_groups( $groups ) {
         $groups = (array) $groups;
 
-        if ( $this->redis_status() ) {
-            $this->global_groups = array_unique( array_merge( $this->global_groups, $groups ) );
-        } else {
-            $this->ignored_groups = array_unique( array_merge( $this->ignored_groups, $groups ) );
-        }
+        $this->global_groups = array_unique( array_merge( $this->global_groups, $groups ) );
 
         $this->cache_group_types();
     }
@@ -3246,9 +3242,6 @@ LUA;
      */
     protected function handle_exception( $exception ) {
         $this->redis_connected = false;
-
-        // When Redis is unavailable, fall back to the internal cache by forcing all groups to be "no redis" groups.
-        $this->ignored_groups = array_unique( array_merge( $this->ignored_groups, $this->global_groups ) );
 
         error_log( $exception ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 
