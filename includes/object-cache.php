@@ -1740,8 +1740,6 @@ class WP_Object_Cache {
      * @return array|false  Returns array on success, false on failure
      */
     protected function execute_lua_script( $script ) {
-        $results = [];
-
         if ( $this->redis instanceof RedisArray ) {
             return $this->execute_lua_script_on_shards( $script );
         }
@@ -1752,39 +1750,37 @@ class WP_Object_Cache {
 
         $flushTimeout = defined( 'WP_REDIS_FLUSH_TIMEOUT' ) ? WP_REDIS_FLUSH_TIMEOUT : 5;
 
-        if ( $this->is_predis() ) {
-            $connection = $this->redis->getConnection();
-
-            if ( $connection instanceof Predis\Connection\Replication\ReplicationInterface ) {
-                $connection = $connection->getMaster();
-            }
-
-            $timeout = $connection->getParameters()->read_write_timeout ?? ini_get( 'default_socket_timeout' );
-        } else {
-            $timeout = $this->redis->getOption( Redis::OPT_READ_TIMEOUT );
-            $this->redis->setOption( Redis::OPT_READ_TIMEOUT, $flushTimeout );
-        }
-
         try {
             if ( $this->is_predis() ) {
+                $connection = $this->redis->getConnection();
+
+                if ( $connection instanceof Predis\Connection\Replication\ReplicationInterface ) {
+                    $connection = $connection->getMaster();
+                }
+
+                $timeout = $connection->getParameters()->read_write_timeout ?? ini_get( 'default_socket_timeout' );
                 stream_set_timeout( $connection->getResource(), $flushTimeout );
+            } else {
+                $timeout = $this->redis->getOption( Redis::OPT_READ_TIMEOUT );
+                $this->redis->setOption( Redis::OPT_READ_TIMEOUT, $flushTimeout );
             }
 
-            $results[] = $this->parse_redis_response( $script() );
+            try {
+                return [ $this->parse_redis_response( $script() ) ];
+            } finally {
+                if ( isset( $connection ) ) {
+                    if ( $connection->isConnected() ) {
+                        stream_set_timeout( $connection->getResource(), $timeout );
+                    }
+                } else {
+                    $this->redis->setOption( Redis::OPT_READ_TIMEOUT, $timeout );
+                }
+            }
         } catch ( Exception $exception ) {
             $this->handle_exception( $exception );
-            $results = false;
-        }
 
-        if ( $this->is_predis() ) {
-            if ( $connection->isConnected() ) { // @phpstan-ignore variable.undefined
-                stream_set_timeout( $connection->getResource(), $timeout ); // @phpstan-ignore variable.undefined
-            }
-        } else {
-            $this->redis->setOption( Redis::OPT_READ_TIMEOUT, $timeout );
+            return false;
         }
-
-        return $results;
     }
 
     /**

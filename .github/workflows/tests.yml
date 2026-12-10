@@ -75,6 +75,17 @@ jobs:
       - name: Run test suite
         run: ./vendor/bin/phpunit
 
+      - name: Run Redis error-handling tests with the drop-in installed
+        if: matrix.php == '8.1' && matrix.redis == '7.0.3'
+        env:
+          WP_REDIS_PREFIX: 'redis-cache-tests:'
+          WP_REDIS_SELECTIVE_FLUSH: '1'
+        run: |
+          dropin=/tmp/wordpress/wp-content/object-cache.php
+          cp includes/object-cache.php "$dropin"
+          trap 'rm -f "$dropin"' EXIT
+          ./vendor/bin/phpunit --fail-on-skipped tests/Feature/ErrorHandlingTest.php
+
   cluster:
     name: Testing (PHP ${{ matrix.php }}; Cluster ${{ matrix.redis }})
     runs-on: ubuntu-latest

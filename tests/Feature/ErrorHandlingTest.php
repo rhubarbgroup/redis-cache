@@ -40,6 +40,32 @@ class ErrorHandlingTest extends TestCase
         $this->assertFalse($cache->redis_status());
     }
 
+    public function testFailedSentinelDiscoveryDuringGroupFlushShowsErrorScreen(): void
+    {
+        $this->setProperty($this->cache, 'redis', $this->unreachableSentinelClient());
+
+        $this->expectException(\WPDieException::class);
+        $this->expectExceptionMessage('Error establishing a Redis connection');
+
+        $this->cache->flush_group('foo');
+    }
+
+    public function testFailedSentinelDiscoveryDuringSelectiveFlushLetsRequestContinue(): void
+    {
+        if (
+            !defined('WP_REDIS_SELECTIVE_FLUSH') || !WP_REDIS_SELECTIVE_FLUSH
+            || !defined('WP_REDIS_PREFIX') || trim(WP_REDIS_PREFIX) === ''
+        ) {
+            $this->markTestSkipped('This test requires selective flushing with a non-empty prefix.');
+        }
+
+        $cache = $this->continuingCache();
+        $this->setProperty($cache, 'redis', $this->unreachableSentinelClient());
+
+        $this->assertFalse($cache->flush());
+        $this->assertFalse($cache->redis_status());
+    }
+
     public function testFailedLuaFlushOnPredisClusterLetsRequestContinue(): void
     {
         $this->loadPredis();
@@ -156,6 +182,16 @@ class ErrorHandlingTest extends TestCase
         $this->loadPredis();
 
         return new \Predis\Client(['host' => '127.0.0.1', 'port' => 1, 'timeout' => 0.1]);
+    }
+
+    private function unreachableSentinelClient(): \Predis\Client
+    {
+        $this->loadPredis();
+
+        return new \Predis\Client(
+            ['tcp://127.0.0.1:1?timeout=0.1'],
+            ['replication' => 'sentinel', 'service' => 'cache-primary']
+        );
     }
 
     private function loadPredis(): void
