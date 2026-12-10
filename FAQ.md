@@ -98,7 +98,7 @@ If you're running more than one server, use [Redis Sentinel](https://github.com/
 
 When Redis Server can't be reached, the drop-in shows an error screen instead of carrying on without it. Carrying on corrupts the cache: a write or delete that fails during the outage may or may not reach Redis Server, so once it's back it can serve old values, like a post or option that was changed in the meantime.
 
-If your site must keep serving pages during an outage and you handle stale data yourself, return `true` from the **unsafe** `redis_cache_unsafe_fail_open_may_corrupt_cache` filter. The request then finishes on the in-memory cache. To use it safely:
+If your site must keep serving pages during an outage and you handle stale data yourself, return `true` from the **unsafe** `redis_cache_unsafe_fail_open_may_corrupt_cache` filter. The request then finishes on the in-memory cache. **This filter can corrupt not only the cache but also your database.** To use it safely:
 
 1. Register the filter in your `wp-config.php`, because plugins load too late to catch a failed connection:
 
