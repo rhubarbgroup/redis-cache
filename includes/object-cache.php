@@ -251,7 +251,7 @@ function wp_cache_init() {
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
         if ( defined( 'WP_REDIS_GRACEFUL' ) && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
             trigger_error(
-                'Function WP_REDIS_GRACEFUL was called <strong>incorrectly</strong>. The WP_REDIS_GRACEFUL constant is deprecated and no longer has any effect. Remove it from your wp-config.php file. (This message was added in version 3.1.0.)',
+                'The deprecated WP_REDIS_GRACEFUL constant no longer has any effect, because it can corrupt cache data. Remove it from your wp-config.php file. (This message was added in version 3.1.0.)',
                 E_USER_NOTICE
             );
         }
