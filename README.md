@@ -84,7 +84,7 @@ Options that **no longer have any effect**, will be removed in a future release 
 
 | Configuration constant | Default | Description |
 | ---------------------- | ------- | ----------- |
-| `WP_REDIS_GRACEFUL`    | `false` | Used to hide Redis errors, which caused cache corruption; Redis errors now always show the error screen |
+| `WP_REDIS_GRACEFUL`    | `false` | Used to hide Redis errors, which caused cache corruption; Redis errors now show the error screen, unless the unsafe `redis_cache_unsafe_fail_open_may_corrupt_cache` filter is used ([read more](FAQ.md#how-do-i-handle-redis-server-outages)) |
 
 </details>
 
@@ -245,7 +245,7 @@ Redis Object Cache has various hooks and the commonly used ones are listed below
 | `redis_cache_add_non_persistent_groups` | Filters the groups to be marked as non persistent |
 | `redis_cache_manager_capability`        | Filters the capability a user needs to manage the plugin |
 | `redis_object_cache_connected`          | Fires once the drop-in has connected, before anything is read ([read more](FAQ.md#how-do-i-handle-redis-server-outages)) |
-| `redis_cache_unsafe_fail_open_may_corrupt_cache` | **Unsafe.** Filters whether a Redis error finishes the request without Redis instead of showing the error screen. Can serve stale data; read the docblock in `object-cache.php` first |
+| `redis_cache_unsafe_fail_open_may_corrupt_cache` | **Unsafe.** Filters whether a Redis error finishes the request without Redis instead of showing the error screen. Can serve stale data ([read more](FAQ.md#how-do-i-handle-redis-server-outages)) |
 
 ## Footnotes
 
