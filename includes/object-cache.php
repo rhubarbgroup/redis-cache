@@ -1754,13 +1754,16 @@ class WP_Object_Cache {
             }
 
             $timeout = $connection->getParameters()->read_write_timeout ?? ini_get( 'default_socket_timeout' );
-            stream_set_timeout( $connection->getResource(), $flushTimeout );
         } else {
             $timeout = $this->redis->getOption( Redis::OPT_READ_TIMEOUT );
             $this->redis->setOption( Redis::OPT_READ_TIMEOUT, $flushTimeout );
         }
 
         try {
+            if ( $this->is_predis() ) {
+                stream_set_timeout( $connection->getResource(), $flushTimeout );
+            }
+
             $results[] = $this->parse_redis_response( $script() );
         } catch ( Exception $exception ) {
             $this->handle_exception( $exception );
@@ -1768,7 +1771,9 @@ class WP_Object_Cache {
         }
 
         if ( $this->is_predis() ) {
-            stream_set_timeout( $connection->getResource(), $timeout ); // @phpstan-ignore variable.undefined
+            if ( $connection->isConnected() ) { // @phpstan-ignore variable.undefined
+                stream_set_timeout( $connection->getResource(), $timeout ); // @phpstan-ignore variable.undefined
+            }
         } else {
             $this->redis->setOption( Redis::OPT_READ_TIMEOUT, $timeout );
         }
@@ -1824,14 +1829,29 @@ class WP_Object_Cache {
         $flushTimeout = defined( 'WP_REDIS_FLUSH_TIMEOUT' ) ? WP_REDIS_FLUSH_TIMEOUT : 5;
 
         if ( $this->is_predis() ) {
-            foreach ( $this->redis->getIterator() as $master ) {
-                $timeout = $master->getConnection()->getParameters()->read_write_timeout ?? ini_get( 'default_socket_timeout' );
-                stream_set_timeout( $master->getConnection()->getResource(), $flushTimeout );
+            try {
+                foreach ( $this->redis->getIterator() as $master ) {
+                    $connection = $master->getConnection();
+                    $timeout = $connection->getParameters()->read_write_timeout ?? ini_get( 'default_socket_timeout' );
 
-                $this->redis = $master;
-                $results[] = $this->parse_redis_response( $script() );
+                    stream_set_timeout( $connection->getResource(), $flushTimeout );
 
-                stream_set_timeout( $master->getConnection()->getResource(), $timeout );
+                    $this->redis = $master;
+
+                    try {
+                        $results[] = $this->parse_redis_response( $script() );
+                    } finally {
+                        if ( $connection->isConnected() ) {
+                            stream_set_timeout( $connection->getResource(), $timeout );
+                        }
+                    }
+                }
+            } catch ( Exception $exception ) {
+                $this->redis = $redis;
+                $this->handle_exception( $exception );
+                return false;
+            } finally {
+                $this->redis = $redis;
             }
         } else {
             if ( ! is_array( WP_REDIS_CLUSTER ) ) {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed an uncaught error instead of the error screen when a Lua flush with Predis cannot reach Redis
+
 ## 3.1.1
 
 - Reconnect and retry a failed read once per request, so a dropped connection during a failover no longer shows the error screen
