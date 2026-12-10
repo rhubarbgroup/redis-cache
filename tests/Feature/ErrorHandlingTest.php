@@ -74,6 +74,41 @@ class ErrorHandlingTest extends TestCase
     }
 
     /**
+     * A write that fails may or may not have reached Redis, so the old in-memory value
+     * must not be returned for the rest of the request.
+     *
+     * @dataProvider failedWriteProvider
+     */
+    public function testFailedWriteRemovesKeyFromMemory(callable $write): void
+    {
+        $cache = $this->continuingCache();
+
+        $this->assertTrue($cache->set('foo', 5));
+        $this->assertSame(5, $cache->get('foo'));
+
+        $this->breakConnection($cache);
+
+        $write($cache);
+
+        $this->assertFalse($cache->redis_status());
+        $this->assertFalse($cache->get('foo'));
+    }
+
+    public static function failedWriteProvider(): array
+    {
+        return [
+            'set' => [function ($cache) { $cache->set('foo', 6); }],
+            'add' => [function ($cache) { $cache->add('foo', 6); }],
+            'replace' => [function ($cache) { $cache->replace('foo', 6); }],
+            'incr' => [function ($cache) { $cache->incr('foo'); }],
+            'decr' => [function ($cache) { $cache->decr('foo'); }],
+            'set_multiple' => [function ($cache) { $cache->set_multiple(['foo' => 6, 'bar' => 7]); }],
+            'add_multiple' => [function ($cache) { $cache->add_multiple(['foo' => 6, 'bar' => 7]); }],
+            'delete_multiple' => [function ($cache) { $cache->delete_multiple(['foo', 'bar']); }],
+        ];
+    }
+
+    /**
      * Replaces the Redis client with one that throws on every command,
      * like a client whose server was stopped or stopped responding.
      */

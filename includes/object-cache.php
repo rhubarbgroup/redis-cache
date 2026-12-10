@@ -1458,6 +1458,7 @@ class WP_Object_Cache {
                 $this->discard_transaction( $tx );
             }
 
+            $this->forget_keys( $keys, $group );
             $this->handle_exception( $exception );
 
             return array_combine( $keys, array_fill( 0, count( $keys ), false ) );
@@ -1556,6 +1557,7 @@ class WP_Object_Cache {
                 $this->cache_calls++;
                 $this->cache_time += $execute_time;
             } catch ( Exception $exception ) {
+                unset( $this->cache[ $derived_key ] );
                 $this->handle_exception( $exception );
 
                 return false;
@@ -1692,6 +1694,10 @@ class WP_Object_Cache {
         } catch ( Exception $exception ) {
             if ( isset( $tx ) ) {
                 $this->discard_transaction( $tx );
+            }
+
+            foreach ( $keys as $key ) {
+                unset( $this->cache[ $this->build_key( (string) $key, $group ) ] );
             }
 
             $this->handle_exception( $exception );
@@ -2459,6 +2465,7 @@ LUA;
                     $result = $this->parse_redis_response( $this->redis->set( $derived_key, $serialized ) );
                 }
             } catch ( Exception $exception ) {
+                unset( $this->cache[ $derived_key ] );
                 $this->handle_exception( $exception );
 
                 return false;
@@ -2595,6 +2602,7 @@ LUA;
                 $this->discard_transaction( $tx );
             }
 
+            $this->forget_keys( $keys, $group );
             $this->handle_exception( $exception );
 
             return array_combine( $keys, array_fill( 0, count( $keys ), false ) );
@@ -2676,6 +2684,7 @@ LUA;
                 $this->add_to_internal_cache( $derived_key, (int) $this->redis->get( $derived_key ) );
             }
         } catch ( Exception $exception ) {
+            unset( $this->cache[ $derived_key ] );
             $this->handle_exception( $exception );
 
             return false;
@@ -2755,6 +2764,7 @@ LUA;
                 $this->add_to_internal_cache( $derived_key, (int) $this->redis->get( $derived_key ) );
             }
         } catch ( Exception $exception ) {
+            unset( $this->cache[ $derived_key ] );
             $this->handle_exception( $exception );
 
             return false;
@@ -2962,6 +2972,22 @@ LUA;
         }
 
         $this->cache[ $derived_key ] = $value;
+    }
+
+    /**
+     * Removes keys from the in-memory cache after a failed write or delete,
+     * so the rest of the request does not read a value the caller just tried to change.
+     *
+     * @param array  $keys  The cache keys.
+     * @param string $group The cache group.
+     * @return void
+     */
+    protected function forget_keys( array $keys, $group ) {
+        $san_group = $this->sanitize_key_part( $group );
+
+        foreach ( $keys as $key ) {
+            unset( $this->cache[ $this->fast_build_key( $this->sanitize_key_part( $key ), $san_group ) ] );
+        }
     }
 
     /**
