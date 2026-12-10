@@ -2208,6 +2208,7 @@ LUA;
                 }
             );
         } catch ( Exception $exception ) {
+            $found = false;
             $this->handle_exception( $exception );
 
             return false;

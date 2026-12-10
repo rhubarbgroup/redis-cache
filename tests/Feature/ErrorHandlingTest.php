@@ -61,6 +61,38 @@ class ErrorHandlingTest extends TestCase
         }));
     }
 
+    public function testFailedReadSetsFoundToFalse(): void
+    {
+        $cache = $this->continuingCache();
+        $this->breakConnection($cache);
+        $this->setProperty($cache, 'reconnected', true); // Skip the reconnect-and-retry, so the read fails.
+
+        $found = true;
+
+        $this->assertFalse($cache->get('foo', 'default', true, $found));
+        $this->assertFalse($found);
+    }
+
+    /**
+     * Replaces the Redis client with one that throws on every command,
+     * like a client whose server was stopped or stopped responding.
+     */
+    private function breakConnection(\WP_Object_Cache $cache): void
+    {
+        $this->setProperty($cache, 'redis', new class() {
+            public function __call($name, $arguments)
+            {
+                throw new \Exception('Connection lost');
+            }
+
+            // Declared so the multi-key methods take their pipelined path.
+            public function pipeline()
+            {
+                throw new \Exception('Connection lost');
+            }
+        });
+    }
+
     /**
      * A Predis client that cannot connect, like one Predis disconnected after an error.
      */
