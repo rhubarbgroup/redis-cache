@@ -98,16 +98,16 @@ If you're running more than one server, use [Redis Sentinel](https://github.com/
 
 When Redis Server can't be reached, the drop-in shows an error screen instead of carrying on without it. Carrying on corrupts the cache: a write or delete that fails during the outage may or may not reach Redis Server, so once it's back it can serve old values, like a post or option that was changed in the meantime.
 
-If your site must keep serving pages during an outage and you handle stale data yourself, return `true` from the **unsafe** `redis_cache_continue_without_redis_may_corrupt_data` filter. The request then finishes on the in-memory cache.
+If your site must keep serving pages during an outage and you handle stale data yourself, return `true` from the **dangerous** `redis_cache_danger_continue_without_redis_and_corrupt_data` filter. The request then finishes on the in-memory cache.
 
-**WARNING: STALE CACHE DATA CAN BE WRITTEN BACK TO THE SQL DATABASE AND CAUSE DATA CORRUPTION.**
+**WARNING: USING THIS FILTER WILL CAUSE STALE CACHE DATA AND THAT MAY BE WRITTEN BACK TO THE SQL DATABASE AND CAUSE DATA CORRUPTION.**
 
 To use this filter safely:
 
 1. Register the filter in your `wp-config.php`, because plugins load too late to catch a failed connection:
 
     ```php
-    $GLOBALS['wp_filter']['redis_cache_continue_without_redis_may_corrupt_data'][10][] = [
+    $GLOBALS['wp_filter']['redis_cache_danger_continue_without_redis_and_corrupt_data'][10][] = [
         'function'      => 'my_continue_without_redis',
         'accepted_args' => 2,
     ];
@@ -117,10 +117,10 @@ To use this filter safely:
 3. Before using Redis Server again, delete every key the site may have written.
 4. Only return `true` for the errors you handle; the exception is passed to the filter.
 
-If your site lets requests finish without Redis Server during an outage, delete the keys that may have gone stale before anything reads them again. The `redis_object_cache_connected` action fires once the drop-in has connected and before the first read. The drop-in connects before plugins load, so register the callback in your `wp-config.php`:
+If your site lets requests finish without Redis Server during an outage, delete the keys that may have gone stale before anything reads them again. The `redis_cache_dropin_connected` action fires once the drop-in has connected and before the first read. The drop-in connects before plugins load, so register the callback in your `wp-config.php`:
 
 ```php
-$GLOBALS['wp_filter']['redis_object_cache_connected'][10][] = [
+$GLOBALS['wp_filter']['redis_cache_dropin_connected'][10][] = [
     'function'      => 'my_redis_connected',
     'accepted_args' => 1,
 ];

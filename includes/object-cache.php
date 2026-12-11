@@ -251,7 +251,7 @@ function wp_cache_init() {
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
         if ( defined( 'WP_REDIS_GRACEFUL' ) && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
             trigger_error(
-                'The deprecated WP_REDIS_GRACEFUL constant no longer has any effect, because it can corrupt cache data. Remove it from your wp-config.php file. If you handle stale data yourself, use the dangerous redis_cache_continue_without_redis_may_corrupt_data filter instead.',
+                'The deprecated WP_REDIS_GRACEFUL constant no longer has any effect, because it can corrupt cache data. Remove it from your wp-config.php file. Use the dangerous redis_cache_danger_continue_without_redis_and_corrupt_data filter instead.',
                 E_USER_NOTICE
             );
         }
@@ -553,7 +553,6 @@ class WP_Object_Cache {
             $this->handle_exception( $exception );
         }
 
-        // Assign global and blog prefixes for use with keys.
         if ( function_exists( 'is_multisite' ) ) {
             $this->global_prefix = is_multisite() ? '' : $table_prefix;
             $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
@@ -561,20 +560,12 @@ class WP_Object_Cache {
 
         if ( $this->redis_connected && function_exists( 'do_action' ) ) {
             /**
-             * Fires once the drop-in has connected to Redis, before anything is read from it.
-             *
-             * The drop-in connects before plugins and mu-plugins load, so register a callback
-             * in `wp-config.php` using the global `$wp_filter` array:
-             *
-             *     $GLOBALS['wp_filter']['redis_object_cache_connected'][10][] = [
-             *         'function'      => 'my_redis_connected',
-             *         'accepted_args' => 1,
-             *     ];
+             * Fires once the drop-in has connected to Redis, before anything is read from the cache.
              *
              * @since 3.2.0
              * @param \WP_Object_Cache $cache The object cache instance.
              */
-            do_action( 'redis_object_cache_connected', $this );
+            do_action( 'redis_cache_dropin_connected', $this );
         }
     }
 
@@ -3275,38 +3266,14 @@ LUA;
         /**
          * Filters whether the current request can continue using the in-memory cache after a Redis error.
          *
-         * WARNING: STALE CACHE DATA CAN BE WRITTEN BACK TO THE SQL DATABASE AND CAUSE DATA CORRUPTION.
-         *
-         * Returning true restores the old `WP_REDIS_GRACEFUL` behavior for the current request.
-         * A failed write, delete, or flush may never have reached Redis. When Redis becomes
-         * available again, a later request can read an outdated value. For example, it could
-         * read a stale option, change one field, and save the entire option to the database,
-         * overwriting newer changes to other fields. Clearing Redis afterward cannot recover
-         * the overwritten data.
-         *
-         * If you enable this filter, your code must handle the outage and recovery:
-         *
-         * 1. Register the filter in `wp-config.php` using the global `$wp_filter` array.
-         *    The drop-in connects before plugins and mu-plugins load, so a filter registered
-         *    by a plugin cannot handle an initial connection failure.
-         *
-         *        $GLOBALS['wp_filter']['redis_cache_continue_without_redis_may_corrupt_data'][10][] = [
-         *            'function'      => 'my_continue_without_redis',
-         *            'accepted_args' => 2,
-         *        ];
-         *
-         * 2. In your callback, inspect the exception and return true only for errors your
-         *    recovery code handles. Returning false shows the Redis error screen.
-         * 3. Keep other requests from using Redis during the outage and recovery. For example,
-         *    have `wp-config.php` define `WP_REDIS_DISABLED` while recovery is in progress.
-         * 4. Before allowing requests to use Redis again, invalidate every cache key that
-         *    could be stale, including keys for data changed or deleted during the outage.
+         * WARNING: USING THIS FILTER WILL CAUSE STALE CACHE DATA AND THAT MAY
+         * BE WRITTEN BACK TO THE SQL DATABASE AND CAUSE DATA CORRUPTION.
          *
          * @since 3.2.0
          * @param bool       $continue_without_redis Whether to continue the current request without Redis. Default false.
          * @param \Exception $exception The exception that triggered the Redis error handler.
          */
-        if ( function_exists( 'apply_filters' ) && apply_filters( 'redis_cache_continue_without_redis_may_corrupt_data', false, $exception ) ) {
+        if ( function_exists( 'apply_filters' ) && apply_filters( 'redis_cache_danger_continue_without_redis_and_corrupt_data', false, $exception ) ) {
             return;
         }
 
