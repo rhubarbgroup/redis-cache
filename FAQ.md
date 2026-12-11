@@ -115,7 +115,9 @@ $GLOBALS['wp_filter']['redis_cache_dropin_connected'][10][] = [
 ```
 
 - **During the outage**, have `my_continue_without_redis` record a recovery marker outside Redis and return `true` only for errors your site handles. While the marker is set, bypass Redis for normal requests on every server with `WP_REDIS_DISABLED`.
-- **When Redis is back**, run a dedicated recovery process with `WP_REDIS_DISABLED` and `WP_REDIS_SELECTIVE_FLUSH` both set to `false`. Have `my_redis_connected` check for the marker and call `$cache->flush()` in that process to flush the site's entire Redis database. Clear the marker and resume normal cache reads only after the flush succeeds. If it fails, keep the marker and retry.
+- **When Redis is back**, run a dedicated recovery process with `WP_REDIS_DISABLED` unset or `false` so the drop-in can connect. In that process, have `my_redis_connected` check for the marker and call `$cache->flush()` to flush the site's Redis database. Clear the marker and resume normal cache reads only after the flush succeeds. If it fails, keep the marker and retry.
+
+If your site enables selective flushing, set `WP_REDIS_SELECTIVE_FLUSH` to `false` for the recovery process so the flush covers the entire database.
 
 </details>
 
