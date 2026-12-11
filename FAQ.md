@@ -115,9 +115,9 @@ $GLOBALS['wp_filter']['redis_cache_dropin_connected'][10][] = [
 ```
 
 - **During the outage**, have `my_continue_without_redis` record a recovery marker outside Redis. While the marker is set, set `WP_REDIS_DISABLED` to `true` for normal requests on every server. Return `true` from the filter only for errors your site handles.
-- **To recover**, run a dedicated cleanup process. If it uses the drop-in, leave `WP_REDIS_DISABLED` unset or `false` for that process so `redis_cache_dropin_connected` can fire. In the callback, invalidate the affected keys. Clear the marker and resume normal cache reads only after cleanup succeeds. If cleanup fails, keep normal requests bypassed and retry.
+- **To recover**, flush the **entire Redis database used for the object cache** from a dedicated cleanup process. If cleanup runs in `my_redis_connected`, leave `WP_REDIS_DISABLED` unset or `false` for that process and set `WP_REDIS_SELECTIVE_FLUSH` to `false` in its configuration before calling `$cache->flush()`. Clear the marker and resume normal cache reads only after the full flush succeeds. If it fails, keep Redis bypassed and retry.
 
-On a shared Redis database, invalidate only keys that belong to this site. By default, `$cache->flush()` flushes the entire database. Use it for site-scoped cleanup only when `WP_REDIS_SELECTIVE_FLUSH` is enabled and `WP_REDIS_PREFIX` is nonempty and unique to the site.
+Use a Redis database dedicated to disposable cache data. A full database flush removes every key in the selected database, including keys belonging to other sites that share it.
 
 </details>
 
