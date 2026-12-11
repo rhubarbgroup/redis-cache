@@ -3273,37 +3273,40 @@ LUA;
         $this->errors[] = $exception->getMessage();
 
         /**
-         * Filters whether to finish the request without Redis instead of showing the error screen.
+         * Filters whether the current request can continue using the in-memory cache after a Redis error.
          *
-         * Unsafe. Leave this alone unless you handle stale data yourself.
+         * WARNING: STALE CACHE DATA CAN BE WRITTEN BACK TO THE SQL DATABASE AND CAUSE DATA CORRUPTION.
          *
-         * Returning true brings back the old `WP_REDIS_GRACEFUL` behavior: the request carries on
-         * using only the in-memory cache. That is what caused cache corruption. A write, delete or
-         * flush that fails may or may not have reached Redis, so once Redis works again it can
-         * return old values, for example a post or option that was changed or deleted during the
-         * outage.
+         * Returning true restores the old `WP_REDIS_GRACEFUL` behavior for the current request.
+         * A failed write, delete, or flush may never have reached Redis. When Redis becomes
+         * available again, a later request can read an outdated value. For example, it could
+         * read a stale option, change one field, and save the entire option to the database,
+         * overwriting newer changes to other fields. Clearing Redis afterward cannot recover
+         * the overwritten data.
          *
-         * To use it safely, you must do all of this yourself:
+         * If you enable this filter, your code must handle the outage and recovery:
          *
-         * 1. Register the filter before the drop-in connects, in `wp-config.php` via the global
-         *    `$wp_filter` array. A plugin or mu-plugin loads too late to catch a failed connection.
+         * 1. Register the filter in `wp-config.php` using the global `$wp_filter` array.
+         *    The drop-in connects before plugins and mu-plugins load, so a filter registered
+         *    by a plugin cannot handle an initial connection failure.
          *
          *        $GLOBALS['wp_filter']['redis_cache_unsafe_fail_open_may_corrupt_cache'][10][] = [
          *            'function'      => 'my_fail_open',
          *            'accepted_args' => 2,
          *        ];
          *
-         * 2. Stop using Redis in other requests while it is failing, for example by defining
-         *    `WP_REDIS_DISABLED` for a short time after this filter runs.
-         * 3. Before Redis is used again, delete every key this site may have written, so no value
-         *    from before or during the outage is read back.
-         * 4. Return true only for the errors you handle; the exception is passed in.
+         * 2. In your callback, inspect the exception and return true only for errors your
+         *    recovery code handles. Returning false shows the Redis error screen.
+         * 3. Keep other requests from using Redis during the outage and recovery. For example,
+         *    have `wp-config.php` define `WP_REDIS_DISABLED` while recovery is in progress.
+         * 4. Before allowing requests to use Redis again, invalidate every cache key that
+         *    could be stale, including keys for data changed or deleted during the outage.
          *
          * @since 3.2.0
-         * @param bool       $fail_open Whether to finish the request without Redis. Default false.
-         * @param \Exception $exception The exception.
+         * @param bool       $continue_without_redis Whether to continue the current request without Redis. Default false.
+         * @param \Exception $exception The exception that triggered the Redis error handler.
          */
-        if ( function_exists( 'apply_filters' ) && apply_filters( 'redis_cache_unsafe_fail_open_may_corrupt_cache', false, $exception ) ) {
+        if ( function_exists( 'apply_filters' ) && apply_filters( 'redis_cache_continue_without_redis_may_corrupt_data', false, $exception ) ) {
             return;
         }
 
