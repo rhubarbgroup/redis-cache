@@ -4,7 +4,7 @@
 
 - Added the `redis_object_cache_connected` action, which fires after connecting and before the first read
 - Fixed an uncaught error instead of the error screen when a Lua flush with Predis cannot reach Redis
-- Added the unsafe `redis_cache_continue_without_redis_may_corrupt_data` filter for sites that handle stale data themselves
+- Added the unsafe `redis_cache_danger_continue_without_redis_and_corrupt_data` filter for sites that handle stale data themselves
 
 ## 3.1.1
 
