@@ -85,6 +85,7 @@ jobs:
           cp includes/object-cache.php "$dropin"
           trap 'rm -f "$dropin"' EXIT
           ./vendor/bin/phpunit --fail-on-skipped tests/Feature/ErrorHandlingTest.php
+          ./vendor/bin/phpunit --fail-on-skipped tests/Feature/ConnectedActionTest.php
 
   cluster:
     name: Testing (PHP ${{ matrix.php }}; Cluster ${{ matrix.redis }})

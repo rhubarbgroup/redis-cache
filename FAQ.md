@@ -96,6 +96,17 @@ Also set a `maxmemory` limit that fits your server, so Redis Server can't use up
 
 If you're running more than one server, use [Redis Sentinel](https://github.com/rhubarbgroup/redis-cache#scaling) for high availability (requires Predis or Credis).
 
+If your site lets requests finish without Redis Server during an outage, delete the keys that may have gone stale before anything reads them again. The `redis_object_cache_connected` action fires once the drop-in has connected and before the first read. The drop-in connects before plugins load, so register the callback in your `wp-config.php`:
+
+```php
+$GLOBALS['wp_filter']['redis_object_cache_connected'][10][] = [
+    'function'      => 'my_redis_connected',
+    'accepted_args' => 1,
+];
+```
+
+The callback gets the object cache instance. For example, it can check for a marker your site wrote when Redis Server failed, call `$cache->flush()` and remove the marker.
+
 <a name="my-site-is-getting-redirected-another-domain"></a>
 
 ## My site is getting redirected to another domain
