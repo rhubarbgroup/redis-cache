@@ -30,14 +30,14 @@ class ConnectedActionTest extends TestCase
 
     public function tear_down()
     {
-        remove_all_actions('redis_object_cache_connected');
+        remove_all_actions('redis_cache_dropin_connected');
 
         parent::tear_down();
     }
 
     public function testFiresOnceAfterConnectingWithTheCacheInstance(): void
     {
-        add_action('redis_object_cache_connected', function ($cache) {
+        add_action('redis_cache_dropin_connected', function ($cache) {
             $this->calls[] = ['cache' => $cache, 'connected' => $cache->redis_status()];
         });
 
@@ -56,7 +56,7 @@ class ConnectedActionTest extends TestCase
     {
         $this->assertTrue($this->cache->set('foo', 'stale'));
 
-        add_action('redis_object_cache_connected', function ($cache) {
+        add_action('redis_cache_dropin_connected', function ($cache) {
             $cache->flush();
         });
 
@@ -67,7 +67,7 @@ class ConnectedActionTest extends TestCase
 
     public function testDoesNotFireWhenConnectingFails(): void
     {
-        add_action('redis_object_cache_connected', function ($cache) {
+        add_action('redis_cache_dropin_connected', function ($cache) {
             $this->calls[] = ['cache' => $cache, 'connected' => $cache->redis_status()];
         });
 

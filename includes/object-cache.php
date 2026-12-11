@@ -251,7 +251,7 @@ function wp_cache_init() {
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
         if ( defined( 'WP_REDIS_GRACEFUL' ) && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
             trigger_error(
-                'The deprecated WP_REDIS_GRACEFUL constant no longer has any effect, because it can corrupt cache data. Remove it from your wp-config.php file. (This message was added in version 3.1.0.)',
+                'The deprecated WP_REDIS_GRACEFUL constant no longer has any effect, because it can corrupt the cache and database. Remove it from your wp-config.php file. Use the redis_cache_danger_continue_without_redis_and_corrupt_data filter approach instead.',
                 E_USER_NOTICE
             );
         }
@@ -553,7 +553,6 @@ class WP_Object_Cache {
             $this->handle_exception( $exception );
         }
 
-        // Assign global and blog prefixes for use with keys.
         if ( function_exists( 'is_multisite' ) ) {
             $this->global_prefix = is_multisite() ? '' : $table_prefix;
             $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
@@ -561,20 +560,12 @@ class WP_Object_Cache {
 
         if ( $this->redis_connected && function_exists( 'do_action' ) ) {
             /**
-             * Fires once the drop-in has connected to Redis, before anything is read from it.
-             *
-             * The drop-in connects before plugins and mu-plugins load, so register a callback
-             * in `wp-config.php` using the global `$wp_filter` array:
-             *
-             *     $GLOBALS['wp_filter']['redis_object_cache_connected'][10][] = [
-             *         'function'      => 'my_redis_connected',
-             *         'accepted_args' => 1,
-             *     ];
+             * Fires once the drop-in has connected to Redis, before anything is read from the cache.
              *
              * @since 3.2.0
              * @param \WP_Object_Cache $cache The object cache instance.
              */
-            do_action( 'redis_object_cache_connected', $this );
+            do_action( 'redis_cache_dropin_connected', $this );
         }
     }
 
@@ -3270,9 +3261,23 @@ LUA;
             do_action( 'redis_object_cache_error', $exception, $exception->getMessage() );
         }
 
-        $this->show_error_and_die( $exception );
-
         $this->errors[] = $exception->getMessage();
+
+        /**
+         * Filters whether the current request can continue using the in-memory cache after a Redis error.
+         *
+         * WARNING: USING THIS FILTER WILL CAUSE STALE CACHE DATA AND THAT MAY
+         * BE WRITTEN BACK TO THE SQL DATABASE AND CAUSE DATA CORRUPTION.
+         *
+         * @since 3.2.0
+         * @param bool       $continue_without_redis Whether to continue the current request without Redis. Default false.
+         * @param \Exception $exception The exception that triggered the Redis error handler.
+         */
+        if ( function_exists( 'apply_filters' ) && apply_filters( 'redis_cache_danger_continue_without_redis_and_corrupt_data', false, $exception ) ) {
+            return;
+        }
+
+        $this->show_error_and_die( $exception );
     }
 
     /**
