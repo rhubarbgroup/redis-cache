@@ -251,7 +251,7 @@ function wp_cache_init() {
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
         if ( defined( 'WP_REDIS_GRACEFUL' ) && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
             trigger_error(
-                'The deprecated WP_REDIS_GRACEFUL constant no longer has any effect, because it can corrupt cache data. Remove it from your wp-config.php file. If you handle stale data yourself, use the dangerous redis_cache_unsafe_fail_open_may_corrupt_cache filter instead.',
+                'The deprecated WP_REDIS_GRACEFUL constant no longer has any effect, because it can corrupt cache data. Remove it from your wp-config.php file. If you handle stale data yourself, use the dangerous redis_cache_continue_without_redis_may_corrupt_data filter instead.',
                 E_USER_NOTICE
             );
         }
@@ -3290,8 +3290,8 @@ LUA;
          *    The drop-in connects before plugins and mu-plugins load, so a filter registered
          *    by a plugin cannot handle an initial connection failure.
          *
-         *        $GLOBALS['wp_filter']['redis_cache_unsafe_fail_open_may_corrupt_cache'][10][] = [
-         *            'function'      => 'my_fail_open',
+         *        $GLOBALS['wp_filter']['redis_cache_continue_without_redis_may_corrupt_data'][10][] = [
+         *            'function'      => 'my_continue_without_redis',
          *            'accepted_args' => 2,
          *        ];
          *
