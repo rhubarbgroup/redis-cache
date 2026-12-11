@@ -251,7 +251,7 @@ function wp_cache_init() {
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
         if ( defined( 'WP_REDIS_GRACEFUL' ) && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
             trigger_error(
-                'The deprecated WP_REDIS_GRACEFUL constant no longer has any effect, because it can corrupt cache data. Remove it from your wp-config.php file. Use the dangerous redis_cache_danger_continue_without_redis_and_corrupt_data filter instead.',
+                'The deprecated WP_REDIS_GRACEFUL constant no longer has any effect, because it can corrupt the cache and database. Remove it from your wp-config.php file. Use the redis_cache_danger_continue_without_redis_and_corrupt_data filter approach instead.',
                 E_USER_NOTICE
             );
         }
