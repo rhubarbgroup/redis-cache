@@ -571,9 +571,6 @@ class WP_Object_Cache {
              *         'accepted_args' => 1,
              *     ];
              *
-             * For example, a site that let earlier requests finish without Redis can call
-             * `$cache->flush()` here, so this request doesn't read keys that went stale meanwhile.
-             *
              * @since 3.2.0
              * @param \WP_Object_Cache $cache The object cache instance.
              */
