@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Added `redis_object_cache_connected` action
-- Added `redis_cache_danger_continue_without_redis_and_corrupt_data` filter
+- Added `redis_cache_dropin_connected` action
+- Added [`redis_cache_danger_continue_without_redis_and_corrupt_data`](FAQ.md#how-do-i-handle-redis-server-outages) filter
 - Fixed an uncaught error when a Lua flush with Predis cannot reach Redis
 
 ## 3.1.1
