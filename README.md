@@ -244,6 +244,7 @@ Redis Object Cache has various hooks and the commonly used ones are listed below
 | `redis_cache_validate_dropin`           | Filters whether the drop-in is valid |
 | `redis_cache_add_non_persistent_groups` | Filters the groups to be marked as non persistent |
 | `redis_cache_manager_capability`        | Filters the capability a user needs to manage the plugin |
+| `redis_object_cache_connected`          | Fires once the drop-in has connected, before anything is read ([read more](FAQ.md#how-do-i-handle-redis-server-outages)) |
 
 ## Footnotes
 

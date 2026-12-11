@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added the `redis_object_cache_connected` action, which fires after connecting and before the first read
 - Fixed an uncaught error instead of the error screen when a Lua flush with Predis cannot reach Redis
 
 ## 3.1.1

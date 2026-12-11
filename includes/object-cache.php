@@ -558,6 +558,24 @@ class WP_Object_Cache {
             $this->global_prefix = is_multisite() ? '' : $table_prefix;
             $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
         }
+
+        if ( $this->redis_connected && function_exists( 'do_action' ) ) {
+            /**
+             * Fires once the drop-in has connected to Redis, before anything is read from it.
+             *
+             * The drop-in connects before plugins and mu-plugins load, so register a callback
+             * in `wp-config.php` using the global `$wp_filter` array:
+             *
+             *     $GLOBALS['wp_filter']['redis_object_cache_connected'][10][] = [
+             *         'function'      => 'my_redis_connected',
+             *         'accepted_args' => 1,
+             *     ];
+             *
+             * @since 3.2.0
+             * @param \WP_Object_Cache $cache The object cache instance.
+             */
+            do_action( 'redis_object_cache_connected', $this );
+        }
     }
 
     /**
