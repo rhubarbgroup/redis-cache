@@ -77,17 +77,6 @@ The Redis Object Cache plugin comes with vast set of configuration options. If y
 
 </details>
 
-<details>
-<summary><em>Deprecated</em> configuration options</summary>
-
-Options that **no longer have any effect**, will be removed in a future release and trigger a `_doing_it_wrong()` notice when defined:
-
-| Configuration constant | Default | Description |
-| ---------------------- | ------- | ----------- |
-| `WP_REDIS_GRACEFUL`    | `false` | Used to hide Redis errors, which caused cache corruption; Redis errors now show the error screen, unless the unsafe `redis_cache_danger_continue_without_redis_and_corrupt_data` filter is used ([read more](FAQ.md#how-do-i-handle-redis-server-outages)) |
-
-</details>
-
 ## Connections
 
 <details>
@@ -245,7 +234,7 @@ Redis Object Cache has various hooks and the commonly used ones are listed below
 | `redis_cache_add_non_persistent_groups` | Filters the groups to be marked as non persistent |
 | `redis_cache_manager_capability`        | Filters the capability a user needs to manage the plugin |
 | `redis_cache_dropin_connected`          | Fires once the drop-in has connected |
-| `redis_cache_danger_continue_without_redis_and_corrupt_data` | **WARNING: STALE CACHE DATA CAN BE WRITTEN BACK TO THE SQL DATABASE AND CAUSE DATA CORRUPTION.** Filters whether the current request can continue using the in-memory cache after a Redis error. [Read more](FAQ.md#how-do-i-handle-redis-server-outages) |
+| `redis_cache_danger_continue_without_redis_and_corrupt_data` | **VERY DANGERROUS** Filters whether the current request can continue using the in-memory cache after a Redis error. [Read more](FAQ.md#how-do-i-handle-redis-server-outages) |
 
 ## Footnotes
 
