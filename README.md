@@ -233,8 +233,8 @@ Redis Object Cache has various hooks and the commonly used ones are listed below
 | `redis_cache_validate_dropin`           | Filters whether the drop-in is valid |
 | `redis_cache_add_non_persistent_groups` | Filters the groups to be marked as non persistent |
 | `redis_cache_manager_capability`        | Filters the capability a user needs to manage the plugin |
-| `redis_cache_dropin_connected`          | Fires once the drop-in has connected |
-| `redis_cache_danger_continue_without_redis_and_corrupt_data` | **VERY DANGERROUS** Filters whether the current request can continue using the in-memory cache after a Redis error. [Read more](FAQ.md#how-do-i-handle-redis-server-outages) |
+| `redis_cache_dropin_connected`          | Fires on a successful connection during request initialization, before the first cache read. Receives the cache instance. |
+| `redis_cache_danger_continue_without_redis_and_corrupt_data` | **VERY DANGEROUS** Filters whether the current request can continue using the in-memory cache after a Redis error. [Read more](FAQ.md#how-do-i-handle-redis-server-outages) |
 
 ## Footnotes
 

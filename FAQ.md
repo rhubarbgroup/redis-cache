@@ -86,7 +86,7 @@ appendonly no
 maxmemory-policy allkeys-lru
 ```
 
-With persistence enabled, Redis Server reloads an old snapshot after a crash and serves stale data. Without it, Redis Server restarts empty almost instantly and always matches the database.
+With persistence disabled and no existing snapshot to load, Redis starts empty after a restart. A freeze, network partition, or failover can leave stale keys in memory.
 
 Disabling persistence doesn't delete an existing `dump.rdb`, which Redis Server still loads on startup, so remove it.
 
@@ -114,10 +114,11 @@ $GLOBALS['wp_filter']['redis_cache_dropin_connected'][10][] = [
 ];
 ```
 
-- **During the outage**, have `my_continue_without_redis` record a recovery marker outside Redis and return `true` only for errors your site handles. While the marker is set, bypass Redis for normal requests on every server with `WP_REDIS_DISABLED`.
-- **When Redis is back**, run a dedicated recovery process with `WP_REDIS_DISABLED` unset or `false` so the drop-in can connect. In that process, have `my_redis_connected` check for the marker and call `$cache->flush()` to flush the site's Redis database. Clear the marker and resume normal cache reads only after the flush succeeds. If it fails, keep the marker and retry.
+- **During the outage**, have `my_continue_without_redis` record a marker outside Redis and return `true` only for errors your site handles. Every web server must be able to read the marker in `wp-config.php`, before WordPress initializes `$wpdb`. A file on shared storage works. WordPress options are unavailable this early. While the marker is set, enable `WP_REDIS_DISABLED` for normal requests.
+- **To recover**, run a dedicated process with `WP_REDIS_DISABLED` unset or `false`. In that process, have `my_redis_connected` check for the marker and call `$cache->flush()` on the instance passed to the callback. This flushes the site's Redis database. The callback runs inside the constructor, before `wp_cache_flush()` can use the global cache instance. Clear the marker only after the flush succeeds.
+- **If Redis is still down**, the connected callback never fires. Check `$wp_object_cache->redis_status()` in the recovery process after WordPress initializes. If the connection or flush failed, keep the marker and retry later.
 
-If your site enables selective flushing, set `WP_REDIS_SELECTIVE_FLUSH` to `false` for the recovery process so the flush covers the entire database.
+If you enable selective flushing, disable it for the recovery process. In `wp-config.php`, use the PHP boolean `false` for `WP_REDIS_SELECTIVE_FLUSH`. If you configure it through the environment, unset the variable or use `0`. The string `false` enables selective flushing, and a constant already defined in `wp-config.php` takes precedence.
 
 </details>
 
