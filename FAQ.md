@@ -127,7 +127,7 @@ Recovering safely is difficult. A single mistake leaves stale data in Redis, and
 - **Stragglers.** Requests, WP-CLI commands and queue workers that started during the outage keep running without Redis. If any of them writes after the flush, Redis serves stale data. Once Redis is back, wait until all of them have finished, then flush and clear the marker. Web requests can run up to `max_execution_time`, and WP-CLI and cron have no time limit.
 - **Marker.** Every web server and every PHP user, including PHP-FPM and WP-CLI, must be able to read and delete the marker. A server that misses it keeps serving stale data. On NFS, other servers may see it late.
 - **Errors.** Return `true` only for connection errors and timeouts. Continuing on authentication or configuration errors runs the site without Redis until someone notices.
-- **Side effects.** While Redis is disabled, transients and `wp_cache_add()` last only one request. Cron locks and rate limits stop working, and jobs can run twice. Every read goes to MySQL, which may not survive the load, and the cache starts cold after the flush.
+- **Side effects.** A request that continues through the filter keeps transients for only that request, so cron locks and rate limits don't hold and jobs can run twice. With `WP_REDIS_DISABLED`, WordPress stores transients in the database instead, but `wp_cache_add()` locks still last only one request. Either way, every read goes to MySQL, which may not survive the load, and the cache starts cold after the flush.
 
 </details>
 
