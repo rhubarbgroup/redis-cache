@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Only show Redis error details on the error screen when `WP_DEBUG` is enabled or WordPress is installing
+
 ## 3.1.2
 
 - Added `redis_cache_dropin_connected` action
