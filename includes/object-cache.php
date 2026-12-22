@@ -3313,9 +3313,7 @@ LUA;
             die();
         }
 
-        $verbose = wp_installing()
-            || defined( 'WP_ADMIN' )
-            || ( defined( 'WP_DEBUG' ) && WP_DEBUG );
+        $verbose = wp_installing() || ( defined( 'WP_DEBUG' ) && WP_DEBUG );
 
         $message = '<h1>' . __( 'Error establishing a Redis connection', 'redis-cache' ) . "</h1>\n";
 
