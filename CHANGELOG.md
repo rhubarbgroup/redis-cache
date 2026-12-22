@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.2
+
+- Added `redis_cache_dropin_connected` action
+- Added [`redis_cache_danger_continue_without_redis_and_corrupt_data`](FAQ.md#how-do-i-handle-redis-server-outages) filter
+- Require the Redis manager capability and a dedicated nonce for Admin Bar cache flushes
+- Fixed an uncaught error when a Lua flush with Predis cannot reach Redis
+
 ## 3.1.1
 
 - Reconnect and retry a failed read once per request, so a dropped connection during a failover no longer shows the error screen

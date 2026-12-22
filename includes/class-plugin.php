@@ -865,7 +865,7 @@ class Plugin {
         $settings = wp_json_encode(
             [
                 'ajaxurl' => admin_url( 'admin-ajax.php' ),
-                'nonce' => wp_create_nonce(),
+                'nonce' => wp_create_nonce( 'roc_flush_cache' ),
                 'l10n' => [
                     'flushing' => __( 'Flushing cache...', 'redis-cache' ),
                 ],
@@ -1061,8 +1061,10 @@ class Plugin {
      * @return void
      */
     public function ajax_flush_cache() {
-        if ( ! wp_verify_nonce( $_POST['nonce'] ?? '' ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-            wp_die( esc_html__( 'Invalid Nonce.', 'redis-cache' ) );
+        if ( ! $this->current_user_can_manage_redis() ) {
+            wp_die( esc_html__( 'Sorry, you are not allowed to flush the object cache.', 'redis-cache' ), 403 );
+        } elseif ( ! wp_verify_nonce( $_POST['nonce'] ?? '', 'roc_flush_cache' ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+            wp_die( esc_html__( 'Invalid Nonce.', 'redis-cache' ), 403 );
         } elseif ( wp_cache_flush() ) {
             wp_die( esc_html__( 'Object cache flushed.', 'redis-cache' ) );
         } else {

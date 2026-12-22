@@ -78,9 +78,7 @@ If the error occurs rarely, you can ignore it, Redis Server is just having a hic
 
 ## How do I handle Redis Server outages?
 
-Treat Redis Server as a required service, like MySQL.
-
-On a single server, run Redis Server as a pure cache by disabling persistence in the `redis.conf`:
+Treat Redis Server as a required service, like MySQL. Always run Redis Server as a pure cache by disabling persistence in the `redis.conf`:
 
 ```
 save ""
@@ -88,13 +86,50 @@ appendonly no
 maxmemory-policy allkeys-lru
 ```
 
-With persistence enabled, Redis Server reloads an old snapshot after a crash and serves stale data. Without it, Redis Server restarts empty almost instantly and always matches the database.
+With persistence disabled and no existing snapshot to load, Redis starts empty after a restart. A freeze, network partition, or failover can leave stale keys in memory.
 
 Disabling persistence doesn't delete an existing `dump.rdb`, which Redis Server still loads on startup, so remove it.
 
 Also set a `maxmemory` limit that fits your server, so Redis Server can't use up all of its memory. The eviction policy only applies once that limit is set.
 
-If you're running more than one server, use [Redis Sentinel](https://github.com/rhubarbgroup/redis-cache#scaling) for high availability (requires Predis or Credis).
+If Redis Server cannot keep up with the workload without failures, consider using data replication or [Object Cache Pro](https://objectcache.pro/?ref=oss&amp;utm_source=wp-plugin&amp;utm_medium=faq).
+
+<details>
+<summary>How to manually handle graceful recovery</summary>
+
+**WARNING: USING THIS FILTER WILL CAUSE STALE CACHE DATA AND THAT MAY BE WRITTEN BACK TO THE SQL DATABASE AND CAUSE DATA CORRUPTION.**
+
+By default, a Redis connection failure shows an error screen. If your site must keep serving requests, the `redis_cache_danger_continue_without_redis_and_corrupt_data` filter lets the current request continue using its in-memory cache.
+
+Register both callbacks in `wp-config.php` so they are available when the drop-in first connects, before plugins load:
+
+```php
+$GLOBALS['wp_filter']['redis_cache_danger_continue_without_redis_and_corrupt_data'][10][] = [
+    'function'      => 'my_continue_without_redis',
+    'accepted_args' => 2,
+];
+$GLOBALS['wp_filter']['redis_cache_dropin_connected'][10][] = [
+    'function'      => 'my_redis_connected',
+    'accepted_args' => 1,
+];
+```
+
+- **During the outage**, have `my_continue_without_redis` record a marker outside Redis and return `true` only for errors your site handles. Every web server must be able to read the marker in `wp-config.php`, before WordPress initializes `$wpdb`. A file on shared storage works. WordPress options are unavailable this early. While the marker is set, enable `WP_REDIS_DISABLED` for normal requests.
+- **To recover**, run a dedicated process with `WP_REDIS_DISABLED` unset or `false`. In that process, have `my_redis_connected` check for the marker and call `$cache->flush()` on the instance passed to the callback. This flushes the site's Redis database. The callback runs inside the constructor, before `wp_cache_flush()` can use the global cache instance. Clear the marker only after the flush succeeds.
+- **If Redis is still down**, the connected callback never fires. Check `$wp_object_cache->redis_status()` in the recovery process after WordPress initializes. If the connection or flush failed, keep the marker and retry later.
+
+If you enable selective flushing, disable it for the recovery process. In `wp-config.php`, use the PHP boolean `false` for `WP_REDIS_SELECTIVE_FLUSH`. If you configure it through the environment, unset the variable or use `0`. The string `false` enables selective flushing, and a constant already defined in `wp-config.php` takes precedence.
+
+**Risks to plan for**
+
+Recovering safely is difficult. A single mistake leaves stale data in Redis, and WordPress can write that data back to the database.
+
+- **Stragglers.** Requests, WP-CLI commands and queue workers that started during the outage keep running without Redis. If any of them writes after the flush, Redis serves stale data. Once Redis is back, wait until all of them have finished, then flush and clear the marker. Web requests can run up to `max_execution_time`, and WP-CLI and cron have no time limit.
+- **Marker.** Every web server and every PHP user, including PHP-FPM and WP-CLI, must be able to read and delete the marker. A server that misses it keeps serving stale data. On NFS, other servers may see it late.
+- **Errors.** Return `true` only for connection errors and timeouts. Continuing on authentication or configuration errors runs the site without Redis until someone notices.
+- **Side effects.** A request that continues through the filter keeps transients for only that request, so cron locks and rate limits don't hold and jobs can run twice. With `WP_REDIS_DISABLED`, WordPress stores transients in the database instead, but `wp_cache_add()` locks still last only one request. Either way, every read goes to MySQL, which may not survive the load, and the cache starts cold after the flush.
+
+</details>
 
 <a name="my-site-is-getting-redirected-another-domain"></a>
 

@@ -3,7 +3,7 @@
  * Plugin Name: Redis Object Cache Drop-In
  * Plugin URI: https://wordpress.org/plugins/redis-cache/
  * Description: A persistent object cache backend powered by Redis. Supports Predis, PhpRedis, Relay, replication, sentinels, clustering and WP-CLI.
- * Version: 3.1.1
+ * Version: 3.1.2
  * Author: Till Krüss
  * Author URI: https://objectcache.pro
  * License: GPLv3
@@ -251,7 +251,7 @@ function wp_cache_init() {
     if ( ! ( $wp_object_cache instanceof WP_Object_Cache ) ) {
         if ( defined( 'WP_REDIS_GRACEFUL' ) && defined( 'WP_DEBUG' ) && WP_DEBUG ) {
             trigger_error(
-                'Function WP_REDIS_GRACEFUL was called <strong>incorrectly</strong>. The WP_REDIS_GRACEFUL constant is deprecated and no longer has any effect. Remove it from your wp-config.php file. (This message was added in version 3.1.0.)',
+                'The deprecated WP_REDIS_GRACEFUL constant no longer has any effect, because it can corrupt the cache and database. Remove it from your wp-config.php file. Use the redis_cache_danger_continue_without_redis_and_corrupt_data filter approach instead.',
                 E_USER_NOTICE
             );
         }
@@ -553,10 +553,19 @@ class WP_Object_Cache {
             $this->handle_exception( $exception );
         }
 
-        // Assign global and blog prefixes for use with keys.
         if ( function_exists( 'is_multisite' ) ) {
             $this->global_prefix = is_multisite() ? '' : $table_prefix;
             $this->blog_prefix = is_multisite() ? $blog_id : $table_prefix;
+        }
+
+        if ( $this->redis_connected && function_exists( 'do_action' ) ) {
+            /**
+             * Fires once the drop-in has connected to Redis, before anything is read from the cache.
+             *
+             * @since 3.2.0
+             * @param \WP_Object_Cache $cache The object cache instance.
+             */
+            do_action( 'redis_cache_dropin_connected', $this );
         }
     }
 
@@ -1460,6 +1469,7 @@ class WP_Object_Cache {
                 $this->discard_transaction( $tx );
             }
 
+            $this->forget_keys( $keys, $group );
             $this->handle_exception( $exception );
 
             return array_combine( $keys, array_fill( 0, count( $keys ), false ) );
@@ -1558,6 +1568,7 @@ class WP_Object_Cache {
                 $this->cache_calls++;
                 $this->cache_time += $execute_time;
             } catch ( Exception $exception ) {
+                unset( $this->cache[ $derived_key ] );
                 $this->handle_exception( $exception );
 
                 return false;
@@ -1696,6 +1707,10 @@ class WP_Object_Cache {
                 $this->discard_transaction( $tx );
             }
 
+            foreach ( $keys as $key ) {
+                unset( $this->cache[ $this->build_key( (string) $key, $group ) ] );
+            }
+
             $this->handle_exception( $exception );
 
             return array_combine( $keys, array_fill( 0, count( $keys ), false ) );
@@ -1736,8 +1751,6 @@ class WP_Object_Cache {
      * @return array|false  Returns array on success, false on failure
      */
     protected function execute_lua_script( $script ) {
-        $results = [];
-
         if ( $this->redis instanceof RedisArray ) {
             return $this->execute_lua_script_on_shards( $script );
         }
@@ -1748,34 +1761,37 @@ class WP_Object_Cache {
 
         $flushTimeout = defined( 'WP_REDIS_FLUSH_TIMEOUT' ) ? WP_REDIS_FLUSH_TIMEOUT : 5;
 
-        if ( $this->is_predis() ) {
-            $connection = $this->redis->getConnection();
+        try {
+            if ( $this->is_predis() ) {
+                $connection = $this->redis->getConnection();
 
-            if ( $connection instanceof Predis\Connection\Replication\ReplicationInterface ) {
-                $connection = $connection->getMaster();
+                if ( $connection instanceof Predis\Connection\Replication\ReplicationInterface ) {
+                    $connection = $connection->getMaster();
+                }
+
+                $timeout = $connection->getParameters()->read_write_timeout ?? ini_get( 'default_socket_timeout' );
+                stream_set_timeout( $connection->getResource(), $flushTimeout );
+            } else {
+                $timeout = $this->redis->getOption( Redis::OPT_READ_TIMEOUT );
+                $this->redis->setOption( Redis::OPT_READ_TIMEOUT, $flushTimeout );
             }
 
-            $timeout = $connection->getParameters()->read_write_timeout ?? ini_get( 'default_socket_timeout' );
-            stream_set_timeout( $connection->getResource(), $flushTimeout );
-        } else {
-            $timeout = $this->redis->getOption( Redis::OPT_READ_TIMEOUT );
-            $this->redis->setOption( Redis::OPT_READ_TIMEOUT, $flushTimeout );
-        }
-
-        try {
-            $results[] = $this->parse_redis_response( $script() );
+            try {
+                return [ $this->parse_redis_response( $script() ) ];
+            } finally {
+                if ( isset( $connection ) ) {
+                    if ( $connection->isConnected() ) {
+                        stream_set_timeout( $connection->getResource(), $timeout );
+                    }
+                } else {
+                    $this->redis->setOption( Redis::OPT_READ_TIMEOUT, $timeout );
+                }
+            }
         } catch ( Exception $exception ) {
             $this->handle_exception( $exception );
-            $results = false;
-        }
 
-        if ( $this->is_predis() ) {
-            stream_set_timeout( $connection->getResource(), $timeout ); // @phpstan-ignore variable.undefined
-        } else {
-            $this->redis->setOption( Redis::OPT_READ_TIMEOUT, $timeout );
+            return false;
         }
-
-        return $results;
     }
 
     /**
@@ -1826,14 +1842,29 @@ class WP_Object_Cache {
         $flushTimeout = defined( 'WP_REDIS_FLUSH_TIMEOUT' ) ? WP_REDIS_FLUSH_TIMEOUT : 5;
 
         if ( $this->is_predis() ) {
-            foreach ( $this->redis->getIterator() as $master ) {
-                $timeout = $master->getConnection()->getParameters()->read_write_timeout ?? ini_get( 'default_socket_timeout' );
-                stream_set_timeout( $master->getConnection()->getResource(), $flushTimeout );
+            try {
+                foreach ( $this->redis->getIterator() as $master ) {
+                    $connection = $master->getConnection();
+                    $timeout = $connection->getParameters()->read_write_timeout ?? ini_get( 'default_socket_timeout' );
 
-                $this->redis = $master;
-                $results[] = $this->parse_redis_response( $script() );
+                    stream_set_timeout( $connection->getResource(), $flushTimeout );
 
-                stream_set_timeout( $master->getConnection()->getResource(), $timeout );
+                    $this->redis = $master;
+
+                    try {
+                        $results[] = $this->parse_redis_response( $script() );
+                    } finally {
+                        if ( $connection->isConnected() ) {
+                            stream_set_timeout( $connection->getResource(), $timeout );
+                        }
+                    }
+                }
+            } catch ( Exception $exception ) {
+                $this->redis = $redis;
+                $this->handle_exception( $exception );
+                return false;
+            } finally {
+                $this->redis = $redis;
             }
         } else {
             if ( ! is_array( WP_REDIS_CLUSTER ) ) {
@@ -2190,6 +2221,7 @@ LUA;
                 }
             );
         } catch ( Exception $exception ) {
+            $found = false;
             $this->handle_exception( $exception );
 
             return false;
@@ -2440,6 +2472,7 @@ LUA;
                     $result = $this->parse_redis_response( $this->redis->set( $derived_key, $serialized ) );
                 }
             } catch ( Exception $exception ) {
+                unset( $this->cache[ $derived_key ] );
                 $this->handle_exception( $exception );
 
                 return false;
@@ -2576,6 +2609,7 @@ LUA;
                 $this->discard_transaction( $tx );
             }
 
+            $this->forget_keys( $keys, $group );
             $this->handle_exception( $exception );
 
             return array_combine( $keys, array_fill( 0, count( $keys ), false ) );
@@ -2657,6 +2691,7 @@ LUA;
                 $this->add_to_internal_cache( $derived_key, (int) $this->redis->get( $derived_key ) );
             }
         } catch ( Exception $exception ) {
+            unset( $this->cache[ $derived_key ] );
             $this->handle_exception( $exception );
 
             return false;
@@ -2736,6 +2771,7 @@ LUA;
                 $this->add_to_internal_cache( $derived_key, (int) $this->redis->get( $derived_key ) );
             }
         } catch ( Exception $exception ) {
+            unset( $this->cache[ $derived_key ] );
             $this->handle_exception( $exception );
 
             return false;
@@ -2946,6 +2982,22 @@ LUA;
     }
 
     /**
+     * Removes keys from the in-memory cache after a failed write or delete,
+     * so the rest of the request does not read a value the caller just tried to change.
+     *
+     * @param array  $keys  The cache keys.
+     * @param string $group The cache group.
+     * @return void
+     */
+    protected function forget_keys( array $keys, $group ) {
+        $san_group = $this->sanitize_key_part( $group );
+
+        foreach ( $keys as $key ) {
+            unset( $this->cache[ $this->fast_build_key( $this->sanitize_key_part( $key ), $san_group ) ] );
+        }
+    }
+
+    /**
      * Get a value specifically from the internal, run-time cache, not Redis.
      *
      * @param   int|string $derived_key Key value.
@@ -2988,11 +3040,7 @@ LUA;
     public function add_global_groups( $groups ) {
         $groups = (array) $groups;
 
-        if ( $this->redis_status() ) {
-            $this->global_groups = array_unique( array_merge( $this->global_groups, $groups ) );
-        } else {
-            $this->ignored_groups = array_unique( array_merge( $this->ignored_groups, $groups ) );
-        }
+        $this->global_groups = array_unique( array_merge( $this->global_groups, $groups ) );
 
         $this->cache_group_types();
     }
@@ -3202,9 +3250,6 @@ LUA;
     protected function handle_exception( $exception ) {
         $this->redis_connected = false;
 
-        // When Redis is unavailable, fall back to the internal cache by forcing all groups to be "no redis" groups.
-        $this->ignored_groups = array_unique( array_merge( $this->ignored_groups, $this->global_groups ) );
-
         error_log( $exception ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 
         if ( function_exists( 'do_action' ) ) {
@@ -3218,9 +3263,23 @@ LUA;
             do_action( 'redis_object_cache_error', $exception, $exception->getMessage() );
         }
 
-        $this->show_error_and_die( $exception );
-
         $this->errors[] = $exception->getMessage();
+
+        /**
+         * Filters whether the current request can continue using the in-memory cache after a Redis error.
+         *
+         * WARNING: USING THIS FILTER WILL CAUSE STALE CACHE DATA AND THAT MAY
+         * BE WRITTEN BACK TO THE SQL DATABASE AND CAUSE DATA CORRUPTION.
+         *
+         * @since 3.2.0
+         * @param bool       $continue_without_redis Whether to continue the current request without Redis. Default false.
+         * @param \Exception $exception The exception that triggered the Redis error handler.
+         */
+        if ( function_exists( 'apply_filters' ) && apply_filters( 'redis_cache_danger_continue_without_redis_and_corrupt_data', false, $exception ) ) {
+            return;
+        }
+
+        $this->show_error_and_die( $exception );
     }
 
     /**
