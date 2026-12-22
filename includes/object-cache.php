@@ -562,7 +562,7 @@ class WP_Object_Cache {
             /**
              * Fires once the drop-in has connected to Redis, before anything is read from the cache.
              *
-             * @since 3.2.0
+             * @since 3.1.2
              * @param \WP_Object_Cache $cache The object cache instance.
              */
             do_action( 'redis_cache_dropin_connected', $this );
@@ -3269,7 +3269,7 @@ LUA;
          * WARNING: USING THIS FILTER WILL CAUSE STALE CACHE DATA AND THAT MAY
          * BE WRITTEN BACK TO THE SQL DATABASE AND CAUSE DATA CORRUPTION.
          *
-         * @since 3.2.0
+         * @since 3.1.2
          * @param bool       $continue_without_redis Whether to continue the current request without Redis. Default false.
          * @param \Exception $exception The exception that triggered the Redis error handler.
          */
