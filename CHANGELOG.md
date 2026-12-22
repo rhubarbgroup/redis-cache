@@ -4,6 +4,7 @@
 
 - Added `redis_cache_dropin_connected` action
 - Added [`redis_cache_danger_continue_without_redis_and_corrupt_data`](FAQ.md#how-do-i-handle-redis-server-outages) filter
+- Require the Redis manager capability and a dedicated nonce for Admin Bar cache flushes
 - Fixed an uncaught error when a Lua flush with Predis cannot reach Redis
 
 ## 3.1.1
