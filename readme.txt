@@ -5,7 +5,7 @@ Tags: redis, object cache, caching, performance, relay
 Requires at least: 4.6
 Tested up to: 7.2
 Requires PHP: 7.2
-Stable tag: 3.1.1
+Stable tag: 3.1.2
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -60,6 +60,13 @@ Redis Object Cache has various WP CLI commands, for more information run `wp hel
 4. Dashboard widget, displaying recent response time metrics.
 
 == Changelog ==
+
+= 3.1.2 =
+
+- Added `redis_cache_dropin_connected` action
+- Added [`redis_cache_danger_continue_without_redis_and_corrupt_data`](https://github.com/rhubarbgroup/redis-cache/blob/develop/FAQ.md#how-do-i-handle-redis-server-outages) filter
+- Require the Redis manager capability and a dedicated nonce for Admin Bar cache flushes
+- Fixed an uncaught error when a Lua flush with Predis cannot reach Redis
 
 = 3.1.1 =
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.1.2
 
 - Added `redis_cache_dropin_connected` action
 - Added [`redis_cache_danger_continue_without_redis_and_corrupt_data`](FAQ.md#how-do-i-handle-redis-server-outages) filter
