@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Only show Redis error details on the error screen when `WP_DEBUG` is enabled or WordPress is installing
+- Skip the Redis write in `wp_cache_add()` and `wp_cache_add_multiple()` for keys already in memory, like core
 
 ## 3.1.2
 

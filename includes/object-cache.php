@@ -1362,7 +1362,20 @@ class WP_Object_Cache {
             method_exists( $this->redis, 'pipeline' ) &&
             ! $this->is_ignored_group( $group )
         ) {
-            return $this->add_multiple_at_once( $data, $group, $expire );
+            $san_group = $this->sanitize_key_part( $group );
+
+            // Keys already known in this request would fail the `SET NX` anyway.
+            $new = array_filter(
+                $data,
+                function ( $key ) use ( $san_group ) {
+                    return ! array_key_exists( $this->fast_build_key( $this->sanitize_key_part( $key ), $san_group ), $this->cache );
+                },
+                ARRAY_FILTER_USE_KEY
+            );
+
+            $results = array_fill_keys( array_keys( $data ), false );
+
+            return $new ? array_replace( $results, $this->add_multiple_at_once( $new, $group, $expire ) ) : $results;
         }
 
         $values = [];
@@ -1515,6 +1528,11 @@ class WP_Object_Cache {
         $san_group = $this->sanitize_key_part( $group );
 
         $derived_key = $this->fast_build_key( $san_key, $san_group );
+
+        // The key is already known in this request, so the `SET NX` would fail anyway.
+        if ( $add && array_key_exists( $derived_key, $this->cache ) ) {
+            return false;
+        }
 
         // Save if group not excluded and redis is up.
         if ( ! $this->is_ignored_group( $san_group ) && $this->redis_status() ) {
