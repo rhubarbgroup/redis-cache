@@ -124,14 +124,51 @@ class ErrorHandlingTest extends TestCase
     {
         return [
             'set' => [function ($cache) { $cache->set('foo', 6); }],
-            'add' => [function ($cache) { $cache->add('foo', 6); }],
             'replace' => [function ($cache) { $cache->replace('foo', 6); }],
             'incr' => [function ($cache) { $cache->incr('foo'); }],
             'decr' => [function ($cache) { $cache->decr('foo'); }],
             'set_multiple' => [function ($cache) { $cache->set_multiple(['foo' => 6, 'bar' => 7]); }],
-            'add_multiple' => [function ($cache) { $cache->add_multiple(['foo' => 6, 'bar' => 7]); }],
             'delete_multiple' => [function ($cache) { $cache->delete_multiple(['foo', 'bar']); }],
         ];
+    }
+
+    /**
+     * Like core, adding a key that is already in memory fails without asking Redis.
+     */
+    public function testAddingKnownKeysSkipsRedis(): void
+    {
+        $cache = $this->continuingCache();
+
+        $this->assertTrue($cache->set('foo', 5));
+        $this->assertTrue($cache->set('bar', 6));
+
+        // Any command sent to Redis from here on fails.
+        $this->breakConnection($cache);
+
+        $this->assertFalse($cache->add('foo', 7));
+        $this->assertSame(['foo' => false, 'bar' => false], $cache->add_multiple(['foo' => 7, 'bar' => 8]));
+
+        $this->assertTrue($cache->redis_status());
+        $this->assertSame(5, $cache->get('foo'));
+        $this->assertSame(6, $cache->get('bar'));
+    }
+
+    /**
+     * A failed `add_multiple()` only forgets the keys it tried to write.
+     */
+    public function testFailedAddMultipleKeepsKnownKeysInMemory(): void
+    {
+        $cache = $this->continuingCache();
+
+        $this->assertTrue($cache->set('foo', 5));
+
+        $this->breakConnection($cache);
+
+        $this->assertSame(['foo' => false, 'bar' => false], $cache->add_multiple(['foo' => 6, 'bar' => 7]));
+
+        $this->assertFalse($cache->redis_status());
+        $this->assertSame(5, $cache->get('foo'));
+        $this->assertFalse($cache->get('bar'));
     }
 
     /**
